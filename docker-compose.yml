@@ -1,0 +1,20 @@
+services:
+  ddshift:
+    build:
+      context: .
+    container_name: ddshift
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./data:/app/data
+    environment:
+      DDSHIFT_DATA_DIR: /app/data
+      DDSHIFT_HEADLESS: "1"
+      DDSHIFT_OPEN_MANAGER: "0"
+    shm_size: "2gb"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

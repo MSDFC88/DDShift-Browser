@@ -1,0 +1,631 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DDShift Rebase Bot <rebase-bot@ddshift.local>
+Date: Tue, 22 Dec 2026 18:35:00 +0800
+Subject: [PATCH] CDP Runtime.enable stealth & automation flag suppression
+
+Rebased to Chromium 159.0.8154.59 (feb46ee808abee961e9321277b70b55697d3f8ad).
+---
+diff --git a/content/browser/devtools/protocol/input_handler.cc b/content/browser/devtools/protocol/input_handler.cc
+index a769abea2a..09eadfbf4a 100644
+--- a/content/browser/devtools/protocol/input_handler.cc
++++ b/content/browser/devtools/protocol/input_handler.cc
+@@ -460,7 +460,17 @@ CreateWebMouseEvent(const std::string& event_type,
+   int event_modifiers =
+       GetEventModifiers(modifiers.value_or(blink::WebInputEvent::kNoModifiers),
+                         false, false, 0, buttons.value_or(0));
+-  event_modifiers |= button_modifiers;
++  // On mouseReleased, button_modifiers carries the released button bit (e.g.
++  // kLeftButtonDown) which must not be OR-ed into event_modifiers: W3C
++  // UI/Pointer Events require `buttons` on mouseup/pointerup to reflect only
++  // buttons still held after release. Likewise, when a caller explicitly
++  // supplies `buttons` on mouseMoved, honor that exact bitmask.
++  if (type == blink::WebInputEvent::Type::kMouseUp ||
++      (type == blink::WebInputEvent::Type::kMouseMove && buttons.has_value())) {
++    event_modifiers |= blink::WebInputEvent::kFromDebugger;
++  } else {
++    event_modifiers |= button_modifiers;
++  }
+   base::TimeTicks event_timestamp = GetEventTimeTicks(timestamp);
+ 
+   std::unique_ptr<blink::WebMouseEvent> mouse_event;
+@@ -506,7 +516,12 @@ CreateWebMouseEvent(const std::string& event_type,
+   mouse_event->button = event_button;
+   mouse_event->click_count = click_count.value_or(0);
+   mouse_event->pointer_type = GetPointerType(pointer_type.value_or(""));
+-  mouse_event->force = force.value_or(0);
++  // Leave force as NaN when omitted so Blink's GetPointerEventPressure()
++  // synthesizes the standard mouse default (0.5 while buttons != 0, 0
++  // otherwise), matching hardware mouse events instead of leaking pressure 0.
++  mouse_event->force = force.has_value()
++                           ? static_cast<float>(force.value())
++                           : std::numeric_limits<float>::quiet_NaN();
+   mouse_event->tangential_pressure = tangential_pressure.value_or(0);
+   mouse_event->tilt_x = tilt_x.value_or(0);
+   mouse_event->tilt_y = tilt_y.value_or(0);
+diff --git a/content/child/runtime_features.cc b/content/child/runtime_features.cc
+index f801a3361d..ba7a42893b 100644
+--- a/content/child/runtime_features.cc
++++ b/content/child/runtime_features.cc
+@@ -41,6 +41,7 @@
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/common/features_generated.h"
+ #include "third_party/blink/public/common/loader/referrer_utils.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
+ #include "third_party/blink/public/common/switches.h"
+ #include "third_party/blink/public/platform/web_runtime_features.h"
+ #include "ui/accessibility/accessibility_features.h"
+@@ -401,6 +402,10 @@ void SetRuntimeFeaturesFromCommandLine(const base::CommandLine& command_line) {
+       WebRuntimeFeatures::EnableAutomationControlled(true);
+     }
+   }
++
++  if (command_line.HasSwitch(blink::switches::kDDShiftHideWebdriver)) {
++    WebRuntimeFeatures::EnableAutomationControlled(false);
++  }
+ }
+ 
+ // Sets blink runtime features that depend on a combination
+diff --git a/third_party/blink/renderer/core/inspector/devtools_session.cc b/third_party/blink/renderer/core/inspector/devtools_session.cc
+index ab4d7b5889..b74d947575 100644
+--- a/third_party/blink/renderer/core/inspector/devtools_session.cc
++++ b/third_party/blink/renderer/core/inspector/devtools_session.cc
+@@ -23,6 +23,7 @@
+ #include "third_party/blink/renderer/core/inspector/inspector_session_state.h"
+ #include "third_party/blink/renderer/core/inspector/inspector_task_runner.h"
+ #include "third_party/blink/renderer/core/inspector/protocol/protocol.h"
++#include "third_party/blink/renderer/core/inspector/thread_debugger_common_impl.h"
+ #include "third_party/blink/renderer/core/inspector/v8_inspector_string.h"
+ #include "third_party/blink/renderer/core/probe/core_probes.h"
+ #include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
+@@ -56,6 +57,43 @@ std::vector<uint8_t> Get8BitStringFrom(v8_inspector::StringBuffer* msg) {
+                               UNSAFE_BUFFERS(s.characters8() + s.length()));
+ }
+ 
++ThreadDebuggerCommonImpl* CurrentDDShiftThreadDebugger() {
++  v8::Isolate* isolate = v8::Isolate::TryGetCurrent();
++  if (!isolate) {
++    return nullptr;
++  }
++  return static_cast<ThreadDebuggerCommonImpl*>(ThreadDebugger::From(isolate));
++}
++
++bool DDShiftCborStateHasRuntimeEnabled(base::span<const uint8_t> cbor) {
++  static constexpr std::string_view kKey = "runtimeEnabled";
++  if (cbor.size() <= kKey.size()) {
++    return false;
++  }
++  std::string_view bytes(reinterpret_cast<const char*>(cbor.data()),
++                         cbor.size());
++  size_t pos = bytes.find(kKey);
++  if (pos == std::string_view::npos) {
++    return false;
++  }
++  size_t after = pos + kKey.size();
++  // CBOR boolean true is encoded as byte 0xF5 immediately after the key string.
++  return after < cbor.size() && cbor[after] == 0xF5;
++}
++
++bool DDShiftNotificationIsRuntimeConsoleApi(v8_inspector::StringBuffer* msg) {
++  if (!msg) {
++    return false;
++  }
++  const v8_inspector::StringView& s = msg->string();
++  if (!s.is8Bit() || s.length() < 24) {
++    return false;
++  }
++  std::string_view bytes(reinterpret_cast<const char*>(s.characters8()),
++                         s.length());
++  return bytes.find("Runtime.consoleAPICalled") != std::string_view::npos;
++}
++
+ v8_inspector::V8EmbedderState ConvertEmbedderState(
+     const mojom::blink::BrowserOriginatingSessionState* browser_state) {
+   v8_inspector::V8EmbedderState embedder_state;
+@@ -242,6 +280,10 @@ void DevToolsSession::ConnectToV8(v8_inspector::V8Inspector* inspector,
+                                   int context_group_id) {
+   const auto& cbor = v8_session_state_cbor_.Get();
+   const auto* reattach_state = session_state_.ReattachState();
++  ddshift_context_group_id_ = context_group_id;
++  ThreadDebuggerCommonImpl* debugger = CurrentDDShiftThreadDebugger();
++  ThreadDebuggerCommonImpl::DDShiftStackSuppressionScope suppress_scope(
++      debugger);
+ 
+   v8_session_ = V8SessionHolder(inspector->connectShared(
+       context_group_id, this,
+@@ -256,6 +298,13 @@ void DevToolsSession::ConnectToV8(v8_inspector::V8Inspector* inspector,
+               ? reattach_state->browser_originating_session_state.get()
+               : nullptr)));
+   injected_script_manager_->SetV8Session(v8_session_.get());
++  if (!ddshift_runtime_enabled_ &&
++      DDShiftCborStateHasRuntimeEnabled(cbor)) {
++    ddshift_runtime_enabled_ = true;
++    if (debugger) {
++      debugger->DDShiftSetRuntimeEnabled(ddshift_context_group_id_, true);
++    }
++  }
+ }
+ 
+ bool DevToolsSession::IsDetached() {
+@@ -284,12 +333,38 @@ void DevToolsSession::Detach() {
+   }
+   agents_.clear();
+   injected_script_manager_->SetV8Session(nullptr);
++  if (ddshift_pending_console_api_count_ > 0) {
++    const int pending = ddshift_pending_console_api_count_;
++    ddshift_pending_console_api_count_ = 0;
++    if (auto* debugger = CurrentDDShiftThreadDebugger()) {
++      debugger->DDShiftEndConsoleApiNotifications(pending);
++    }
++  }
++  if (ddshift_runtime_enabled_) {
++    ddshift_runtime_enabled_ = false;
++    if (auto* debugger = CurrentDDShiftThreadDebugger()) {
++      debugger->DDShiftSetRuntimeEnabled(ddshift_context_group_id_, false);
++    }
++  }
+   v8_session_->stop();
+   v8_session_.reset();
+   agent_->client_->DebuggerTaskFinished();
+ }
+ 
+ void DevToolsSession::DetachFromV8() {
++  if (ddshift_pending_console_api_count_ > 0) {
++    const int pending = ddshift_pending_console_api_count_;
++    ddshift_pending_console_api_count_ = 0;
++    if (auto* debugger = CurrentDDShiftThreadDebugger()) {
++      debugger->DDShiftEndConsoleApiNotifications(pending);
++    }
++  }
++  if (ddshift_runtime_enabled_) {
++    ddshift_runtime_enabled_ = false;
++    if (auto* debugger = CurrentDDShiftThreadDebugger()) {
++      debugger->DDShiftSetRuntimeEnabled(ddshift_context_group_id_, false);
++    }
++  }
+   if (v8_session_) {
+     v8_session_->stop();
+   }
+@@ -332,10 +407,40 @@ void DevToolsSession::DispatchProtocolCommandImpl(
+   agent_->client_->DebuggerTaskStarted();
+   if (v8_inspector::V8InspectorSession::canDispatchMethod(
+           ToV8InspectorStringView(method))) {
+-    // Binary protocol messages are passed using 8-bit StringView.
+-    v8_session_->dispatchProtocolMessage(
+-        v8_inspector::StringView(data.data(), data.size()),
+-        ToV8InspectorStringView(fallthrough_data));
++    ThreadDebuggerCommonImpl* debugger = CurrentDDShiftThreadDebugger();
++    const bool is_runtime_enable = (method == "Runtime.enable");
++    const bool is_runtime_disable = (method == "Runtime.disable");
++    if (is_runtime_enable) {
++      ThreadDebuggerCommonImpl::DDShiftStackSuppressionScope suppress_scope(
++          debugger);
++      // Binary protocol messages are passed using 8-bit StringView.
++      v8_session_->dispatchProtocolMessage(
++          v8_inspector::StringView(data.data(), data.size()),
++          ToV8InspectorStringView(fallthrough_data));
++      if (!ddshift_runtime_enabled_) {
++        ddshift_runtime_enabled_ = true;
++        if (debugger) {
++          debugger->DDShiftSetRuntimeEnabled(ddshift_context_group_id_, true);
++        }
++      }
++    } else {
++      // Binary protocol messages are passed using 8-bit StringView.
++      v8_session_->dispatchProtocolMessage(
++          v8_inspector::StringView(data.data(), data.size()),
++          ToV8InspectorStringView(fallthrough_data));
++      if (is_runtime_disable && ddshift_runtime_enabled_) {
++        ddshift_runtime_enabled_ = false;
++        const int pending = ddshift_pending_console_api_count_;
++        ddshift_pending_console_api_count_ = 0;
++        if (debugger) {
++          if (pending > 0) {
++            debugger->DDShiftEndConsoleApiNotifications(pending);
++          }
++          debugger->DDShiftSetRuntimeEnabled(ddshift_context_group_id_,
++                                              false);
++        }
++      }
++    }
+   } else {
+     StringUtf8Adaptor UTF8(fallthrough_data);
+     crdtp::Dispatchable dispatchable(crdtp::SpanFrom(data),
+@@ -437,6 +542,10 @@ void DevToolsSession::sendNotification(
+   if (IsDetached()) {
+     return;
+   }
++  if (ddshift_runtime_enabled_ &&
++      DDShiftNotificationIsRuntimeConsoleApi(notification.get())) {
++    ++ddshift_pending_console_api_count_;
++  }
+   notification_queue_.push_back(BindOnce(
+       [](std::unique_ptr<v8_inspector::StringBuffer> notification) {
+         return Get8BitStringFrom(notification.get());
+@@ -445,6 +554,13 @@ void DevToolsSession::sendNotification(
+ }
+ 
+ void DevToolsSession::flushProtocolNotifications() {
++  if (ddshift_pending_console_api_count_ > 0) {
++    const int pending = ddshift_pending_console_api_count_;
++    ddshift_pending_console_api_count_ = 0;
++    if (auto* debugger = CurrentDDShiftThreadDebugger()) {
++      debugger->DDShiftEndConsoleApiNotifications(pending);
++    }
++  }
+   FlushProtocolNotifications();
+ }
+ 
+diff --git a/third_party/blink/renderer/core/inspector/devtools_session.h b/third_party/blink/renderer/core/inspector/devtools_session.h
+index 71ad76e80c..3964cd911d 100644
+--- a/third_party/blink/renderer/core/inspector/devtools_session.h
++++ b/third_party/blink/renderer/core/inspector/devtools_session.h
+@@ -204,6 +204,9 @@ class CORE_EXPORT DevToolsSession
+   // once the session stops waiting.
+   const bool session_waits_for_debugger_;
+   Member<InspectorInjectedScriptManager> injected_script_manager_;
++  int ddshift_context_group_id_ = 0;
++  bool ddshift_runtime_enabled_ = false;
++  int ddshift_pending_console_api_count_ = 0;
+ };
+ 
+ }  // namespace blink
+diff --git a/third_party/blink/renderer/core/inspector/main_thread_debugger.cc b/third_party/blink/renderer/core/inspector/main_thread_debugger.cc
+index 7b0b561c8f..ab85b0aca1 100644
+--- a/third_party/blink/renderer/core/inspector/main_thread_debugger.cc
++++ b/third_party/blink/renderer/core/inspector/main_thread_debugger.cc
+@@ -194,6 +194,7 @@ void MainThreadDebugger::ExceptionThrown(ExecutionContext* context,
+     SourceLocation* location = event->Location();
+     String message = event->MessageForConsole();
+     String url = location->Url();
++    DDShiftStackSuppressionScope suppress_scope(this);
+     GetV8Inspector()->exceptionThrown(
+         script_state->GetContext(), ToV8InspectorStringView(default_message),
+         exception, ToV8InspectorStringView(message),
+@@ -351,6 +352,7 @@ void MainThreadDebugger::consoleAPIMessage(
+   frame->Console().ReportMessageToClient(
+       mojom::ConsoleMessageSource::kConsoleApi,
+       V8MessageLevelToMessageLevel(level), ToCoreString(message), location);
++  DDShiftBeginConsoleApiStackSuppression(context_group_id);
+ }
+ 
+ void MainThreadDebugger::consoleClear(int context_group_id) {
+diff --git a/third_party/blink/renderer/core/inspector/thread_debugger_common_impl.cc b/third_party/blink/renderer/core/inspector/thread_debugger_common_impl.cc
+index c1f925c66e..a4f4c3b57d 100644
+--- a/third_party/blink/renderer/core/inspector/thread_debugger_common_impl.cc
++++ b/third_party/blink/renderer/core/inspector/thread_debugger_common_impl.cc
+@@ -7,8 +7,10 @@
+ #include <memory>
+ 
+ #include "base/check.h"
++#include "base/command_line.h"
+ #include "base/rand_util.h"
+ #include "gin/public/gin_embedders.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
+ #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
+ #include "third_party/blink/renderer/bindings/core/v8/script_evaluation_result.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+@@ -56,10 +58,202 @@
+ #include "third_party/blink/renderer/platform/wtf/text/string_hash.h"
+ namespace blink {
+ 
++namespace {
++
++v8::MaybeLocal<v8::Value> DDShiftSuppressPrepareStackTrace(
++    v8::Local<v8::Context> context,
++    v8::Local<v8::Value> error,
++    v8::Local<v8::Array> sites) {
++  // Returning an empty MaybeLocal with a pending exception causes V8's
++  // ErrorUtils::GetFormattedStack to abort cleanly BEFORE invoking user
++  // Error.prepareStackTrace and BEFORE caching formatted_stack on the Error.
++  // ValueMirror::getErrorProperty catches and swallows this in its TryCatch.
++  v8::Isolate* isolate = v8::Isolate::GetCurrent();
++  if (!isolate) {
++    return v8::MaybeLocal<v8::Value>();
++  }
++  // Defense-in-depth: never throw or suppress outside an active inspector
++  // suppression window so normal page `err.stack` reads are never broken.
++  auto* debugger =
++      static_cast<ThreadDebuggerCommonImpl*>(ThreadDebugger::From(isolate));
++  if (!debugger || !debugger->DDShiftIsSuppressingInspectorSideEffects()) {
++    return v8::MaybeLocal<v8::Value>();
++  }
++  isolate->ThrowException(v8::Undefined(isolate));
++  return v8::MaybeLocal<v8::Value>();
++}
++
++std::optional<String> DDShiftReadOwnDataStringProperty(
++    v8::Isolate* isolate,
++    v8::Local<v8::Context> context,
++    v8::Local<v8::Object> object,
++    const char* prop_name) {
++  v8::TryCatch try_catch(isolate);
++  v8::MicrotasksScope microtasks_scope(
++      context, v8::MicrotasksScope::kDoNotRunMicrotasks);
++  v8::Local<v8::String> key;
++  if (!v8::String::NewFromUtf8(isolate, prop_name).ToLocal(&key)) {
++    return std::nullopt;
++  }
++  v8::Local<v8::Value> descriptor;
++  if (!object->GetOwnPropertyDescriptor(context, key).ToLocal(&descriptor) ||
++      !descriptor->IsObject()) {
++    // Never fall back to object->Get(context, key): walking the prototype
++    // chain would invoke user getters (e.g., Error subclass `get name()`).
++    return std::nullopt;
++  }
++  v8::Local<v8::Object> desc_obj = descriptor.As<v8::Object>();
++  v8::Local<v8::String> get_key =
++      v8::String::NewFromUtf8Literal(isolate, "get");
++  v8::Local<v8::String> value_key =
++      v8::String::NewFromUtf8Literal(isolate, "value");
++  if (desc_obj->HasOwnProperty(context, get_key).FromMaybe(true) ||
++      !desc_obj->HasOwnProperty(context, value_key).FromMaybe(false)) {
++    return std::nullopt;
++  }
++  v8::Local<v8::Value> prop_val;
++  if (!desc_obj->Get(context, value_key).ToLocal(&prop_val) ||
++      !prop_val->IsString()) {
++    return std::nullopt;
++  }
++  return ToCoreString(isolate, prop_val.As<v8::String>());
++}
++
++std::unique_ptr<v8_inspector::StringBuffer> DDShiftBuildSafeErrorDescription(
++    v8::Isolate* isolate,
++    v8::Local<v8::Context> context,
++    v8::Local<v8::Object> object) {
++  v8::TryCatch try_catch(isolate);
++  v8::MicrotasksScope microtasks_scope(
++      context, v8::MicrotasksScope::kDoNotRunMicrotasks);
++  String name = ToCoreString(isolate, object->GetConstructorName());
++  if (name.empty()) {
++    name = "Error";
++  }
++  if (auto own_name =
++          DDShiftReadOwnDataStringProperty(isolate, context, object, "name");
++      own_name.has_value() && !own_name->empty() && *own_name != "Error") {
++    name = *own_name;
++  }
++  StringBuilder builder;
++  builder.Append(name);
++  if (auto own_msg = DDShiftReadOwnDataStringProperty(isolate, context, object,
++                                                       "message");
++      own_msg.has_value() && !own_msg->empty()) {
++    builder.Append(": ");
++    builder.Append(*own_msg);
++  }
++  return ToV8InspectorStringBuffer(builder.ToString());
++}
++
++}  // namespace
++
++// static
++bool ThreadDebuggerCommonImpl::DDShiftRuntimeStealthEnabled() {
++  static const bool enabled =
++      base::CommandLine::ForCurrentProcess()->HasSwitch(
++          switches::kDDShiftHideWebdriver);
++  return enabled;
++}
++
++bool ThreadDebuggerCommonImpl::DDShiftIsSuppressingInspectorSideEffects()
++    const {
++  return DDShiftRuntimeStealthEnabled() &&
++         (ddshift_suppress_depth_ > 0 ||
++          ddshift_console_flush_remaining_ > 0);
++}
++
++void ThreadDebuggerCommonImpl::DDShiftPushStackTraceSuppression() {
++  if (!DDShiftRuntimeStealthEnabled() || !isolate_) {
++    return;
++  }
++  if (ddshift_suppress_depth_ == 0 && ddshift_console_flush_remaining_ == 0) {
++    isolate_->SetPrepareStackTraceCallback(&DDShiftSuppressPrepareStackTrace);
++  }
++  ++ddshift_suppress_depth_;
++}
++
++void ThreadDebuggerCommonImpl::DDShiftPopStackTraceSuppression() {
++  if (!DDShiftRuntimeStealthEnabled() || !isolate_) {
++    return;
++  }
++  if (ddshift_suppress_depth_ > 0) {
++    --ddshift_suppress_depth_;
++  }
++  if (ddshift_suppress_depth_ == 0 && ddshift_console_flush_remaining_ == 0) {
++    isolate_->SetPrepareStackTraceCallback(nullptr);
++  }
++}
++
++void ThreadDebuggerCommonImpl::DDShiftSetRuntimeEnabled(int context_group_id,
++                                                         bool enabled) {
++  if (context_group_id <= 0) {
++    return;
++  }
++  if (enabled) {
++    auto it = ddshift_runtime_enabled_counts_.find(context_group_id);
++    if (it == ddshift_runtime_enabled_counts_.end()) {
++      ddshift_runtime_enabled_counts_.Set(context_group_id, 1);
++    } else {
++      it->value += 1;
++    }
++  } else {
++    auto it = ddshift_runtime_enabled_counts_.find(context_group_id);
++    if (it != ddshift_runtime_enabled_counts_.end()) {
++      if (it->value <= 1) {
++        ddshift_runtime_enabled_counts_.erase(it);
++      } else {
++        it->value -= 1;
++      }
++    }
++    if (ddshift_runtime_enabled_counts_.empty() &&
++        ddshift_console_flush_remaining_ > 0) {
++      ddshift_console_flush_remaining_ = 0;
++      if (ddshift_suppress_depth_ == 0 && isolate_) {
++        isolate_->SetPrepareStackTraceCallback(nullptr);
++      }
++    }
++  }
++}
++
++void ThreadDebuggerCommonImpl::DDShiftBeginConsoleApiStackSuppression(
++    int context_group_id) {
++  // Console API mirroring side-effect suppression is now enforced via a
++  // leak-proof RAII scope in V8RuntimeAgentImpl::reportMessage(), avoiding
++  // cross-layer refcount leaks if user JS destroys an iframe mid-console call.
++  (void)context_group_id;
++}
++
++void ThreadDebuggerCommonImpl::DDShiftEndConsoleApiNotifications(int count) {
++  (void)count;
++}
++
++ThreadDebuggerCommonImpl::DDShiftStackSuppressionScope::
++    DDShiftStackSuppressionScope(ThreadDebuggerCommonImpl* debugger)
++    : debugger_(debugger) {
++  if (debugger_) {
++    debugger_->DDShiftPushStackTraceSuppression();
++  }
++}
++
++ThreadDebuggerCommonImpl::DDShiftStackSuppressionScope::
++    ~DDShiftStackSuppressionScope() {
++  if (debugger_) {
++    debugger_->DDShiftPopStackTraceSuppression();
++  }
++}
++
+ ThreadDebuggerCommonImpl::ThreadDebuggerCommonImpl(v8::Isolate* isolate)
+     : ThreadDebugger(isolate), isolate_(isolate) {}
+ 
+-ThreadDebuggerCommonImpl::~ThreadDebuggerCommonImpl() = default;
++ThreadDebuggerCommonImpl::~ThreadDebuggerCommonImpl() {
++  if ((ddshift_suppress_depth_ > 0 || ddshift_console_flush_remaining_ > 0) &&
++      isolate_) {
++    ddshift_suppress_depth_ = 0;
++    ddshift_console_flush_remaining_ = 0;
++    isolate_->SetPrepareStackTraceCallback(nullptr);
++  }
++}
+ 
+ // static
+ mojom::ConsoleMessageLevel
+@@ -146,6 +340,7 @@ unsigned ThreadDebuggerCommonImpl::PromiseRejected(
+                        mojom::ConsoleMessageSource::kJavaScript,
+                        mojom::ConsoleMessageLevel::kError, message, location);
+   String url = location->Url();
++  DDShiftStackSuppressionScope suppress_scope(this);
+   return GetV8Inspector()->exceptionThrown(
+       context, ToV8InspectorStringView(default_message), exception,
+       ToV8InspectorStringView(message), ToV8InspectorStringView(url),
+@@ -613,7 +808,8 @@ ThreadDebuggerCommonImpl::valueSubtype(v8::Local<v8::Value> value) {
+       V8HTMLAllCollection::HasInstance(isolate_, value)) {
+     return ToV8InspectorStringBuffer(kArray);
+   }
+-  if (V8DOMException::HasInstance(isolate_, value)) {
++  if (V8DOMException::HasInstance(isolate_, value) ||
++      (DDShiftIsSuppressingInspectorSideEffects() && value->IsNativeError())) {
+     return ToV8InspectorStringBuffer(kError);
+   }
+   if (V8Blob::HasInstance(isolate_, value)) {
+@@ -631,6 +827,11 @@ std::unique_ptr<v8_inspector::StringBuffer>
+ ThreadDebuggerCommonImpl::descriptionForValueSubtype(
+     v8::Local<v8::Context> context,
+     v8::Local<v8::Value> value) {
++  if (DDShiftIsSuppressingInspectorSideEffects() && value->IsObject() &&
++      (value->IsNativeError() || V8DOMException::HasInstance(isolate_, value))) {
++    return DDShiftBuildSafeErrorDescription(isolate_, context,
++                                             value.As<v8::Object>());
++  }
+   if (TrustedHTML* trusted_html = V8TrustedHTML::ToWrappable(isolate_, value)) {
+     return ToV8InspectorStringBuffer(trusted_html->toString());
+   } else if (TrustedScript* trusted_script =
+@@ -688,6 +889,10 @@ bool ThreadDebuggerCommonImpl::isInspectableHeapObject(
+   return !object->IsApiWrapper() || V8DOMWrapper::IsWrapper(isolate_, object);
+ }
+ 
++bool ThreadDebuggerCommonImpl::suppressConsolePreview() {
++  return DDShiftRuntimeStealthEnabled();
++}
++
+ static void ReturnDataCallback(
+     const v8::FunctionCallbackInfo<v8::Value>& info) {
+   info.GetReturnValue().Set(info.DataV2().As<v8::Value>());
+diff --git a/third_party/blink/renderer/core/inspector/thread_debugger_common_impl.h b/third_party/blink/renderer/core/inspector/thread_debugger_common_impl.h
+index 952f603822..e0356eceec 100644
+--- a/third_party/blink/renderer/core/inspector/thread_debugger_common_impl.h
++++ b/third_party/blink/renderer/core/inspector/thread_debugger_common_impl.h
+@@ -11,6 +11,7 @@
+ #include "third_party/blink/renderer/platform/bindings/thread_debugger.h"
+ #include "third_party/blink/renderer/platform/timer.h"
+ #include "third_party/blink/renderer/platform/wtf/forward.h"
++#include "third_party/blink/renderer/platform/wtf/hash_map.h"
+ #include "third_party/blink/renderer/platform/wtf/vector.h"
+ 
+ namespace blink {
+@@ -49,6 +50,29 @@ class ThreadDebuggerCommonImpl : public ThreadDebugger {
+   void ExternalAsyncTaskFinished(
+       const v8_inspector::V8StackTraceId& parent) override;
+ 
++  // DDShift Runtime.enable CDP stealth: suppress side-effectful
++  // Error.prepareStackTrace evaluation while V8 Inspector serializes Error
++  // arguments for consoleAPICalled / exceptionThrown / Runtime.enable replay.
++  static bool DDShiftRuntimeStealthEnabled();
++  bool DDShiftIsSuppressingInspectorSideEffects() const;
++  void DDShiftPushStackTraceSuppression();
++  void DDShiftPopStackTraceSuppression();
++  void DDShiftSetRuntimeEnabled(int context_group_id, bool enabled);
++  void DDShiftBeginConsoleApiStackSuppression(int context_group_id);
++  void DDShiftEndConsoleApiNotifications(int count);
++
++  class DDShiftStackSuppressionScope {
++   public:
++    explicit DDShiftStackSuppressionScope(ThreadDebuggerCommonImpl* debugger);
++    ~DDShiftStackSuppressionScope();
++    DDShiftStackSuppressionScope(const DDShiftStackSuppressionScope&) = delete;
++    DDShiftStackSuppressionScope& operator=(
++        const DDShiftStackSuppressionScope&) = delete;
++
++   private:
++    raw_ptr<ThreadDebuggerCommonImpl> debugger_;
++  };
++
+  protected:
+   virtual int ContextGroupId(ExecutionContext*) = 0;
+   virtual void ReportConsoleMessage(ExecutionContext*,
+@@ -87,6 +111,7 @@ class ThreadDebuggerCommonImpl : public ThreadDebugger {
+       v8::Local<v8::Value>) override;
+   double currentTimeMS() override;
+   bool isInspectableHeapObject(v8::Local<v8::Object>) override;
++  bool suppressConsolePreview() override;
+   void consoleTime(v8::Isolate* isolate, v8::Local<v8::String> label) override;
+   void consoleTimeEnd(v8::Isolate* isolate,
+                       v8::Local<v8::String> label) override;
+@@ -123,6 +148,9 @@ class ThreadDebuggerCommonImpl : public ThreadDebugger {
+   Vector<std::unique_ptr<TaskRunnerTimer<ThreadDebuggerCommonImpl>>> timers_;
+   Vector<v8_inspector::V8InspectorClient::TimerCallback> timer_callbacks_;
+   Vector<void*> timer_data_;
++  HashMap<int, int> ddshift_runtime_enabled_counts_;
++  int ddshift_suppress_depth_ = 0;
++  int ddshift_console_flush_remaining_ = 0;
+ };
+ 
+ }  // namespace blink
+diff --git a/third_party/blink/renderer/core/inspector/worker_thread_debugger.cc b/third_party/blink/renderer/core/inspector/worker_thread_debugger.cc
+index 3a52d94a10..62cd98108d 100644
+--- a/third_party/blink/renderer/core/inspector/worker_thread_debugger.cc
++++ b/third_party/blink/renderer/core/inspector/worker_thread_debugger.cc
+@@ -158,6 +158,7 @@ void WorkerThreadDebugger::ExceptionThrown(WorkerThread* worker_thread,
+     SourceLocation* location = event->Location();
+     String message = event->MessageForConsole();
+     String url = location->Url();
++    DDShiftStackSuppressionScope suppress_scope(this);
+     GetV8Inspector()->exceptionThrown(
+         script_state->GetContext(), ToV8InspectorStringView(default_message),
+         exception, ToV8InspectorStringView(message),
+@@ -248,6 +249,7 @@ void WorkerThreadDebugger::consoleAPIMessage(
+       stack_trace ? stack_trace->clone() : nullptr, 0);
+   worker_thread->GlobalScope()->OnConsoleApiMessage(
+       V8MessageLevelToMessageLevel(level), ToCoreString(message), location);
++  DDShiftBeginConsoleApiStackSuppression(context_group_id);
+ }
+ 
+ void WorkerThreadDebugger::consoleClear(int context_group_id) {

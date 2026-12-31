@@ -1,0 +1,36 @@
+<!-- 授权激活 -->
+<dialog class="mask" id="licenseMask" aria-labelledby="licenseTitle">
+  <div class="modal" style="width:460px">
+    <div class="head"><span id="licenseTitle">软件授权</span><button class="x" data-close="licenseMask" aria-label="关闭"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="body single lic-body">
+      <div class="lic-state" id="licState">未授权</div>
+      <div class="lic-label">机器码</div>
+      <div class="lic-row">
+        <input class="input lic-mono" id="licMachine" readonly value="">
+        <button type="button" class="btn" id="licCopyMachine">复制</button>
+      </div>
+      <div class="lic-label" id="licCodeLabel">粘贴激活码</div>
+      <textarea class="input lic-mono" id="licCode" rows="4" placeholder="把卖家发给你的激活码粘贴到这里" spellcheck="false"></textarea>
+      <div class="lic-msg" id="licMsg" hidden></div>
+    </div>
+    <div class="foot">
+      <button type="button" class="btn" data-close="licenseMask">关闭</button>
+      <button type="button" class="btn primary" id="licActivate">激活</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 关于 -->
+<dialog class="mask" id="aboutMask" aria-labelledby="aboutTitle">
+  <div class="modal" style="width:400px">
+    <div class="head"><span id="aboutTitle">关于 DD Shift</span><button class="x" data-close="aboutMask" aria-label="关闭"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="body single about-body">
+      <div class="about-brand"><img src="/logo.svg" width="40" height="40" alt=""><div><div class="about-name">DD Shift</div><div class="about-ver" id="aboutVer" data-no-i18n>—</div></div></div>
+      <div class="about-links">
+        <button type="button" class="btn" id="aboutUpdateBtn">检查更新</button>
+        <button type="button" class="btn" id="aboutHelpBtn">使用帮助</button>
+        <a class="btn" id="aboutRepoLink" href="https://github.com/MSDFC88/DDShift-Browser" target="_blank" rel="noopener">GitHub 主页</a>
+      </div>
+    </div>
+  </div>
+</dialog>

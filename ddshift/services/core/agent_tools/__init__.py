@@ -1,0 +1,119 @@
+"""Modular Agent tool execution package (confirmation gates, scrape helpers & domain dispatchers)."""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from ..agent_providers import AgentError
+from .common import (
+    _ALLOWED_NAV_SCHEMES,
+    _PII_PATTERNS,
+    _PUBLISH_HINT_RE,
+    _capture_preview_jpeg,
+    _extract_target_profile_ids,
+    _hook,
+    _is_cloud_llm_active,
+    _running_profile_dir,
+    _validate_agent_navigation_url,
+    bind_active_tool_context,
+    coerce_bool,
+    coerce_float,
+    coerce_int,
+    forget_active_target_id,
+    get_active_call_id,
+    get_active_session_id,
+    get_active_target_id,
+    is_local_llm_url,
+    redact_pii_for_cloud_llm,
+    redact_pii_text,
+    remember_active_target_id,
+    resolve_profile_ref,
+)
+from .gates import (
+    _apply_autofill_overrides,
+    _apply_draft_overrides,
+    _describe_tool_call_extra_args,
+    _extract_editable_drafts,
+    _filter_calls_by_selected_profiles,
+    _is_high_impact_or_publish,
+    _needs_confirmation,
+    _summarize_gate_chip,
+    clear_ephemeral_autofill,
+    describe_tool_call,
+    pop_ephemeral_autofill,
+)
+from .ops_tools import HANDLERS as _OPS_HANDLERS, _tool_export_data_table
+from .page_tools import HANDLERS as _PAGE_HANDLERS
+from .profiles_tools import HANDLERS as _PROFILE_HANDLERS
+
+TOOL_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    **_PROFILE_HANDLERS,
+    **_PAGE_HANDLERS,
+    **_OPS_HANDLERS,
+}
+
+
+def execute_agent_tool(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Execute one agent tool via the core registry or active plugin tool handlers."""
+    handler = TOOL_HANDLERS.get(tool_name)
+    is_mcp = False
+    if handler is None and tool_name.startswith("mcp__"):
+        from .. import agent_mcp
+
+        handler = agent_mcp.mcp_tool_handler(tool_name)
+        is_mcp = handler is not None
+    if handler is None:
+        from .. import extensions_loader
+
+        handler = extensions_loader.resolve_agent_tool_handler(tool_name)
+    if handler is None:
+        raise AgentError(f"未知的工具调用：{tool_name}")
+    out = handler(args)
+    if is_mcp and isinstance(out, dict) and out.get("ok") is False:
+        raise AgentError(str(out.get("message") or out.get("error") or f"MCP 工具调用失败：{tool_name}"))
+    if isinstance(out, dict):
+        if "result" not in out:
+            out = {**out, "result": out.get("data")}
+        if "summary" not in out:
+            out = {**out, "summary": str(out.get("message") or tool_name)}
+    return out
+
+
+__all__ = [
+    "TOOL_HANDLERS",
+    "_ALLOWED_NAV_SCHEMES",
+    "_PII_PATTERNS",
+    "_PUBLISH_HINT_RE",
+    "_apply_autofill_overrides",
+    "_apply_draft_overrides",
+    "_capture_preview_jpeg",
+    "_describe_tool_call_extra_args",
+    "_extract_editable_drafts",
+    "_extract_target_profile_ids",
+    "_filter_calls_by_selected_profiles",
+    "_hook",
+    "_is_cloud_llm_active",
+    "_is_high_impact_or_publish",
+    "_needs_confirmation",
+    "_running_profile_dir",
+    "_summarize_gate_chip",
+    "_tool_export_data_table",
+    "_validate_agent_navigation_url",
+    "bind_active_tool_context",
+    "clear_ephemeral_autofill",
+    "coerce_bool",
+    "coerce_float",
+    "coerce_int",
+    "describe_tool_call",
+    "execute_agent_tool",
+    "forget_active_target_id",
+    "get_active_call_id",
+    "get_active_session_id",
+    "get_active_target_id",
+    "is_local_llm_url",
+    "pop_ephemeral_autofill",
+    "redact_pii_for_cloud_llm",
+    "redact_pii_text",
+    "remember_active_target_id",
+    "resolve_profile_ref",
+]

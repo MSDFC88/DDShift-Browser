@@ -1,0 +1,1273 @@
+diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegate.cc
+index 2a95c14be1..154862315a 100644
+--- a/chrome/app/chrome_main_delegate.cc
++++ b/chrome/app/chrome_main_delegate.cc
+@@ -52,6 +52,7 @@
+ #include "chrome/common/chrome_version.h"
+ #include "chrome/common/crash_keys.h"
+ #include "chrome/common/logging_chrome.h"
++#include "chrome/common/media/cdm_registration.h"
+ #include "chrome/common/profiler/chrome_thread_group_profiler_client.h"
+ #include "chrome/common/profiler/chrome_thread_profiler_client.h"
+ #include "chrome/common/profiler/core_unwinders.h"
+@@ -439,6 +440,63 @@ bool HandleVersionSwitches(const base::CommandLine& command_line) {
+   } else {
+     printf("%s %s %s\n", PRODUCT_FULLNAME_STRING, CHROME_VERSION_STRING,
+            chrome::GetChannelName(chrome::WithExtendedStable(true)).c_str());
++    if (command_line.HasSwitch("ddshift-capabilities")) {
++      puts("ddshift-disable-local-font-access");
++      puts("ddshift-block-media-capture");
++      puts("ddshift-block-geolocation");
++      puts("ddshift-geolocation");
++      puts("ddshift-block-webgl-debug-info");
++      puts("ddshift-block-canvas-readback");
++      puts("ddshift-audio-noise");
++      puts("ddshift-brand");
++      puts("ddshift-canvas-noise");
++      puts("ddshift-client-rects-noise");
++      puts("ddshift-font-filter");
++      puts("ddshift-font-filter-profiles");
++      puts("ddshift-cross-os-fonts");
++      puts("ddshift-limit-hardware-reporting");
++      puts("ddshift-hardware-profile");
++      puts("ddshift-media-devices");
++      puts("ddshift-locale");
++      puts("ddshift-hide-webdriver");
++      puts("ddshift-cdp-stealth");
++      puts("ddshift-platform");
++      puts("ddshift-screen-metrics");
++      puts("ddshift-screen-avail");
++      puts("ddshift-speech-voices");
++      puts("ddshift-speech-factory-only");
++      puts("ddshift-webgl-info");
++      puts("ddshift-webgl-params");
++      puts("ddshift-webgl-gpu-families");
++      puts("ddshift-webgpu");
++      puts("ddshift-webgpu-limits");
++      puts("ddshift-webrtc-public-ip");
++      puts("ddshift-webrtc-ipv6-relay");
++      puts("ddshift-webrtc-native-stats");
++      puts("ddshift-runtime-enable-stealth");
++      puts("ddshift-port-scan-protection");
++      puts("ddshift-mobile");
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
++      puts("ddshift-panel");
++      puts("ddshift-toolbar");
++      puts("ddshift-workbench-button");
++      puts("ddshift-profile-badge");
++#endif
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++      puts("ddshift-dock-badge");
++#endif
++#if BUILDFLAG(IS_WIN)
++      puts("ddshift-panel-wco");
++#endif
++#if BUILDFLAG(IS_MAC)
++      puts("ddshift-quit-on-last-window-close");
++#endif
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
++      if (IsDDShiftWidevineCdmPathSupported()) {
++        puts("ddshift-widevine-cdm-path");
++      }
++#endif
++    }
+   }
+   fflush(stdout);
+   return true;
+diff --git a/chrome/common/media/cdm_registration.cc b/chrome/common/media/cdm_registration.cc
+--- a/chrome/common/media/cdm_registration.cc
++++ b/chrome/common/media/cdm_registration.cc
+@@ -19,6 +19,7 @@
+ #include "build/build_config.h"
+ #include "components/cdm/common/buildflags.h"
+ #include "content/public/common/cdm_info.h"
++#include "content/public/common/ddshift_switches.h"
+ #include "media/base/cdm_capability.h"
+ #include "media/base/media_switches.h"
+ #include "media/cdm/cdm_type.h"
+@@ -33,11 +34,15 @@
+ #if BUILDFLAG(ENABLE_WIDEVINE)
+ #include "components/cdm/common/cdm_manifest.h"
+ #include "third_party/widevine/cdm/widevine_cdm_common.h"  // nogncheck
++#if BUILDFLAG(ENABLE_LIBRARY_CDMS) &&                                       \
++    (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) ||       \
++     BUILDFLAG(IS_CHROMEOS))
++#include "base/native_library.h"
++#include "media/cdm/cdm_paths.h"  // nogncheck
++#endif
+ #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+-#include "base/native_library.h"
+ #include "chrome/common/chrome_paths.h"
+ #include "chrome/common/media/component_widevine_cdm_hint_file_linux.h"
+-#include "media/cdm/cdm_paths.h"  // nogncheck
+ #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+ #endif  // BUILDFLAG(ENABLE_WIDEVINE)
+ 
+@@ -60,9 +65,9 @@
+ using Robustness = content::CdmInfo::Robustness;
+ 
+ #if BUILDFLAG(ENABLE_WIDEVINE)
+-#if (BUILDFLAG(BUNDLE_WIDEVINE_CDM) ||            \
+-     BUILDFLAG(ENABLE_WIDEVINE_CDM_COMPONENT)) && \
+-    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
++#if BUILDFLAG(ENABLE_LIBRARY_CDMS) &&                                 \
++    (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || \
++     BUILDFLAG(IS_CHROMEOS))
+ // Create a CdmInfo for a Widevine CDM, using |version|, |cdm_library_path|, and
+ // |capability|.
+ std::unique_ptr<content::CdmInfo> CreateWidevineCdmInfo(
+@@ -83,7 +88,8 @@
+   // Library should be inside a platform specific directory.
+   auto cdm_library_path =
+       media::GetPlatformSpecificDirectory(cdm_base_path)
+-          .Append(base::GetNativeLibraryName(kWidevineCdmLibraryName));
++          .Append(base::FilePath::FromUTF8Unsafe(
++              base::GetNativeLibraryName(kWidevineCdmLibraryName)));
+   if (!base::PathExists(cdm_library_path)) {
+     DLOG(ERROR) << __func__ << " no directory: " << cdm_library_path;
+     return nullptr;
+@@ -99,9 +105,7 @@
+ 
+   return CreateWidevineCdmInfo(cdm_library_path, std::move(capability));
+ }
+-#endif  // (BUILDFLAG(BUNDLE_WIDEVINE_CDM) ||
+-        // BUILDFLAG(ENABLE_WIDEVINE_CDM_COMPONENT)) && (BUILDFLAG(IS_LINUX) ||
+-        // BUILDFLAG(IS_CHROMEOS))
++#endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS) && desktop OS
+ 
+ #if BUILDFLAG(BUNDLE_WIDEVINE_CDM) && \
+     (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
+@@ -160,6 +164,29 @@
+ 
+ void AddSoftwareSecureWidevine(std::vector<content::CdmInfo>* cdms) {
+   DVLOG(1) << __func__;
++
++#if BUILDFLAG(ENABLE_LIBRARY_CDMS) && \
++    (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
++  if (const auto* cmd = base::CommandLine::ForCurrentProcess()) {
++    const base::FilePath explicit_dir =
++        cmd->GetSwitchValuePath(switches::kDDShiftWidevineCdmPath);
++    if (!explicit_dir.empty()) {
++      base::FilePath resolved = base::MakeAbsoluteFilePath(explicit_dir);
++      if (resolved.empty()) {
++        resolved = explicit_dir;
++      }
++      if (auto explicit_cdm = CreateCdmInfoFromWidevineDirectory(resolved)) {
++        VLOG(1) << "Registering explicit DDShift Widevine CDM "
++                << explicit_cdm->capability->version << " from "
++                << explicit_cdm->path;
++        cdms->push_back(*explicit_cdm);
++        return;
++      }
++      LOG(WARNING) << "Ignoring invalid --moltskin-widevine-cdm-path: "
++                   << resolved;
++    }
++  }
++#endif
+ 
+ #if BUILDFLAG(IS_ANDROID)
+   // On Android Widevine is done by MediaDrm, and should be supported on all
+@@ -433,6 +460,15 @@
+   DVLOG(3) << __func__ << " done with " << cdms->size() << " cdms";
+ }
+ 
++bool IsDDShiftWidevineCdmPathSupported() {
++#if BUILDFLAG(ENABLE_WIDEVINE) && BUILDFLAG(ENABLE_LIBRARY_CDMS) && \
++    (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
++  return true;
++#else
++  return false;
++#endif
++}
++
+ #if BUILDFLAG(ENABLE_WIDEVINE) && \
+     (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
+ std::vector<content::CdmInfo> GetSoftwareSecureWidevine() {
+diff --git a/chrome/common/media/cdm_registration.h b/chrome/common/media/cdm_registration.h
+index 56891face9..b05435f0d6 100644
+--- a/chrome/common/media/cdm_registration.h
++++ b/chrome/common/media/cdm_registration.h
+@@ -14,6 +14,9 @@
+ // Register CdmInfo for Content Decryption Modules (CDM) supported.
+ void RegisterCdmInfo(std::vector<content::CdmInfo>* cdms);
+ 
++// Returns true when this build supports --moltskin-widevine-cdm-path.
++bool IsDDShiftWidevineCdmPathSupported();
++
+ #if BUILDFLAG(ENABLE_WIDEVINE) && \
+     (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
+ // Returns the software secure Widevine CDM, if one exists.
+diff --git a/content/app/content_main_runner_impl.cc b/content/app/content_main_runner_impl.cc
+index 4b2211e518..fd616c4158 100644
+--- a/content/app/content_main_runner_impl.cc
++++ b/content/app/content_main_runner_impl.cc
+@@ -63,6 +63,8 @@
+ #include "components/download/public/common/download_task_runner.h"
+ #include "components/power_monitor/make_power_monitor_device_source.h"
+ #include "components/tracing/common/tracing_switches.h"
++#include "content/public/common/ddshift_switches.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
+ #include "components/variations/net/variations_command_line.h"
+ #include "components/variations/variations_ids_provider.h"
+ #include "content/app/mojo_ipc_support.h"
+@@ -319,6 +321,9 @@ ZygoteLaunchCompletionCallback LaunchZygoteHelper(base::CommandLine* cmd_line,
+   static const char* const kForwardSwitches[] = {
+       switches::kAllowCommandLinePlugins,
+       switches::kClearKeyCdmPathForTesting,
++      switches::kDDShiftWidevineCdmPath,
++      blink::switches::kDDShiftCrossOsFontsDir,
++      blink::switches::kDDShiftLocale,
+       switches::kEnableLogging,  // Support, e.g., --enable-logging=stderr.
+       // Need to tell the zygote that it is headless so that we don't try to use
+       // the wrong type of main delegate.
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index a9e7322280..9697711b09 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -206,6 +206,7 @@
+ #include "storage/browser/quota/quota_manager.h"
+ #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
+ #include "third_party/blink/public/common/features.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
+ #include "third_party/blink/public/common/page/launching_process_state.h"
+ #include "third_party/blink/public/common/storage_key/storage_key.h"
+ #include "third_party/blink/public/common/switches.h"
+@@ -4068,6 +4069,35 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
+       blink::switches::kMinHeightForGpuRasterTile,
+       blink::switches::kMaxUntiledLayerWidth,
+       blink::switches::kMaxUntiledLayerHeight,
++      blink::switches::kDDShiftBlockCanvasReadback,
++      blink::switches::kDDShiftBlockWebGLDebugInfo,
++      blink::switches::kDDShiftAudioNoise,
++      blink::switches::kDDShiftBrand,
++      blink::switches::kDDShiftBrandVersion,
++      blink::switches::kDDShiftBrandFullVersion,
++      blink::switches::kDDShiftCanvasNoise,
++      blink::switches::kDDShiftClientRectsNoise,
++      blink::switches::kDDShiftCrossOsFontsDir,
++      blink::switches::kDDShiftFontFilter,
++      blink::switches::kDDShiftHideWebdriver,
++      blink::switches::kDDShiftDeviceMemory,
++      blink::switches::kDDShiftHardwareConcurrency,
++      blink::switches::kDDShiftHardwareSeed,
++      blink::switches::kDDShiftLimitHardwareReporting,
++      blink::switches::kDDShiftLocale,
++      blink::switches::kDDShiftMediaDevices,
++      blink::switches::kDDShiftPlatform,
++      blink::switches::kDDShiftPortScanProtection,
++      blink::switches::kDDShiftScreenMetrics,
++      blink::switches::kDDShiftSpeechFactoryOnly,
++      blink::switches::kDDShiftSpeechVoices,
++      blink::switches::kDDShiftWebglProfile,
++      blink::switches::kDDShiftWebglRenderer,
++      blink::switches::kDDShiftWebglVendor,
++      blink::switches::kDDShiftWebgpuArchitecture,
++      blink::switches::kDDShiftWebgpuDevice,
++      blink::switches::kDDShiftWebgpuVendor,
++      blink::switches::kDDShiftWebrtcPublicIp,
+       blink::switches::kNetworkQuietTimeout,
+       blink::switches::kShowContentfulPaintRects,
+       blink::switches::kShowLayoutShiftRegions,
+diff --git a/content/public/common/BUILD.gn b/content/public/common/BUILD.gn
+index 5a468ca5bc..4280cf33e6 100644
+--- a/content/public/common/BUILD.gn
++++ b/content/public/common/BUILD.gn
+@@ -208,6 +208,7 @@ source_set("common_sources") {
+     "memory_coordinator/predicate_memory_coordinator_policy.h",
+     "mhtml_generation_params.cc",
+     "mhtml_generation_params.h",
++    "ddshift_switches.h",
+     "origin_util.h",
+     "page_type.h",
+     "page_visibility_state.h",
+diff --git a/content/public/common/ddshift_switches.h b/content/public/common/ddshift_switches.h
+new file mode 100644
+index 0000000000..a155f6c6ee
+--- /dev/null
++++ b/content/public/common/ddshift_switches.h
+@@ -0,0 +1,26 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CONTENT_PUBLIC_COMMON_DDSHIFT_SWITCHES_H_
++#define CONTENT_PUBLIC_COMMON_DDSHIFT_SWITCHES_H_
++
++namespace switches {
++
++// Denies both precise and approximate geolocation for this browser process.
++inline constexpr char kDDShiftBlockGeolocation[] = "ddshift-block-geolocation";
++
++// Overrides web geolocation with LAT,LON[,ACCURACY] without OS location query.
++inline constexpr char kDDShiftGeolocation[] = "ddshift-geolocation";
++
++// Denies microphone and camera capture for this DDShift browser process.
++inline constexpr char kDDShiftBlockMediaCapture[] =
++    "ddshift-block-media-capture";
++
++// Loads an external Widevine CDM directory (manifest.json +
++// _platform_specific/<os_arch>/<libwidevinecdm>) at browser startup.
++inline constexpr char kDDShiftWidevineCdmPath[] = "ddshift-widevine-cdm-path";
++
++}  // namespace switches
++
++#endif  // CONTENT_PUBLIC_COMMON_DDSHIFT_SWITCHES_H_
+diff --git a/content/renderer/renderer_main.cc b/content/renderer/renderer_main.cc
+index 3066ee6c66..2fd8973e7b 100644
+--- a/content/renderer/renderer_main.cc
++++ b/content/renderer/renderer_main.cc
+@@ -59,6 +59,7 @@
+ #include "services/webnn/public/cpp/webnn_sandbox_init.h"
+ #include "skia/ext/font_utils.h"
+ #include "third_party/blink/public/common/features.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/public/platform/scheduler/web_thread_scheduler.h"
+ #include "third_party/skia/include/core/SkFontMgr.h"
+@@ -157,6 +158,17 @@ int RendererMain(MainFunctionParams parameters) {
+ 
+   const base::CommandLine& command_line = *parameters.command_line;
+ 
++  if (command_line.HasSwitch(blink::switches::kDDShiftLocale)) {
++    const std::string locale =
++        command_line.GetSwitchValueASCII(blink::switches::kDDShiftLocale);
++    std::optional<base::i18n::LanguageTag> lang_tag =
++        base::i18n::GetLanguageTagFromString(locale);
++    if (lang_tag) {
++      base::i18n::SetDefaultIcuLocale(
++          base::i18n::DefaultIcuLocaleSetterKey(), *lang_tag);
++    }
++  }
++
+ #if BUILDFLAG(IS_MAC)
+   base::apple::ScopedNSAutoreleasePool* pool = parameters.autorelease_pool;
+ #endif  // BUILDFLAG(IS_MAC)
+diff --git a/third_party/blink/public/common/BUILD.gn b/third_party/blink/public/common/BUILD.gn
+index 5fa29cbf5c..40aea6143f 100644
+--- a/third_party/blink/public/common/BUILD.gn
++++ b/third_party/blink/public/common/BUILD.gn
+@@ -230,6 +230,14 @@ source_set("headers") {
+     "metrics/accept_language_and_content_language_usage.h",
+     "metrics/document_update_reason.h",
+     "mime_util/mime_util.h",
++    "ddshift_brand.h",
++    "ddshift_client_rects.h",
++    "ddshift_hardware.h",
++    "ddshift_media_devices.h",
++    "ddshift_platform.h",
++    "ddshift_port_scan.h",
++    "ddshift_switches.h",
++    "ddshift_webgl_info.h",
+     "navigation/navigation_params.h",
+     "navigation/navigation_params_mojom_traits.h",
+     "navigation/navigation_policy.h",
+diff --git a/third_party/blink/public/common/ddshift_brand.h b/third_party/blink/public/common/ddshift_brand.h
+new file mode 100644
+index 0000000000..adf5706165
+--- /dev/null
++++ b/third_party/blink/public/common/ddshift_brand.h
+@@ -0,0 +1,55 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_BRAND_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_BRAND_H_
++
++#include <optional>
++#include <string>
++
++#include "base/command_line.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
++
++namespace blink {
++
++struct DDShiftBrand {
++  std::string brand;       // chrome
++  std::string version;     // reduced UA version, e.g. 158.0.0.0
++  std::string full_version;  // full build version, e.g. 158.0.8127.88
++};
++
++inline std::optional<DDShiftBrand> GetDDShiftBrand() {
++  const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
++  if (!command_line->HasSwitch(switches::kDDShiftBrand)) {
++    return std::nullopt;
++  }
++  const std::string brand =
++      command_line->GetSwitchValueASCII(switches::kDDShiftBrand);
++  const std::string version =
++      command_line->GetSwitchValueASCII(switches::kDDShiftBrandVersion);
++  std::string full_version = command_line->GetSwitchValueASCII(
++      switches::kDDShiftBrandFullVersion);
++  if (full_version.empty()) {
++    full_version = version;
++  }
++  if (brand != "chrome" || version.empty() || version.size() > 32 ||
++      full_version.size() > 32) {
++    return std::nullopt;
++  }
++  for (char ch : version) {
++    if ((ch < '0' || ch > '9') && ch != '.') {
++      return std::nullopt;
++    }
++  }
++  for (char ch : full_version) {
++    if ((ch < '0' || ch > '9') && ch != '.') {
++      return std::nullopt;
++    }
++  }
++  return DDShiftBrand{brand, version, full_version};
++}
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_BRAND_H_
+diff --git a/third_party/blink/public/common/ddshift_client_rects.h b/third_party/blink/public/common/ddshift_client_rects.h
+new file mode 100644
+index 0000000000..242ad4e073
+--- /dev/null
++++ b/third_party/blink/public/common/ddshift_client_rects.h
+@@ -0,0 +1,147 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_CLIENT_RECTS_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_CLIENT_RECTS_H_
++
++#include <bit>
++#include <cmath>
++#include <cstdint>
++#include <limits>
++
++#include "base/command_line.h"
++#include "base/strings/string_number_conversions.h"
++#include "third_party/blink/public/common/ddshift_hardware.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
++#include "ui/gfx/geometry/rect_f.h"
++
++namespace blink {
++
++inline uint32_t GetDDShiftClientRectsSeed() {
++  static const uint32_t kSeed = []() -> uint32_t {
++    const base::CommandLine* cmd = base::CommandLine::ForCurrentProcess();
++    if (!cmd || !cmd->HasSwitch(switches::kDDShiftClientRectsNoise)) {
++      return 0;
++    }
++    uint32_t parsed = 0;
++    if (!base::StringToUint(
++            cmd->GetSwitchValueASCII(switches::kDDShiftClientRectsNoise),
++            &parsed)) {
++      return 0;
++    }
++    return parsed;
++  }();
++  return kSeed;
++}
++
++inline float PerturbDDShiftFractionalFloat(float value,
++                                            uint32_t seed,
++                                            uint32_t salt) {
++  if (!std::isfinite(value) || value <= 0.0f || std::floor(value) == value) {
++    return value;
++  }
++  const uint32_t h =
++      DDShiftHardwareMix(seed ^ std::bit_cast<uint32_t>(value) ^ salt);
++  const bool prefer_up = ((h >> 8) & 1U) != 0;
++
++  // Preserve Blink's exact 1/64 px LayoutUnit grid whenever the input is
++  // already aligned to it so `(value * 64) % 1 === 0` holds like clean Blink.
++  constexpr float kLayoutUnitDenom = 64.0f;
++  const float scaled = value * kLayoutUnitDenom;
++  if (std::isfinite(scaled) && std::floor(scaled) == scaled &&
++      scaled < 8388608.0f) {
++    const int step_mag = 1 + static_cast<int>(h % 4U);  // 1..4 / 64 px
++    auto try_dir = [&](int dir) -> float {
++      for (int m = step_mag; m >= 1; --m) {
++        const float next_scaled = scaled + static_cast<float>(dir * m);
++        if (next_scaled <= 0.0f) {
++          continue;
++        }
++        const float candidate = next_scaled / kLayoutUnitDenom;
++        if (std::isfinite(candidate) && candidate > 0.0f &&
++            std::floor(candidate) != candidate) {
++          return candidate;
++        }
++      }
++      return 0.0f;
++    };
++    const int first_dir = prefer_up ? 1 : -1;
++    float candidate = try_dir(first_dir);
++    if (candidate == 0.0f) {
++      candidate = try_dir(-first_dir);
++    }
++    return candidate > 0.0f ? candidate : value;
++  }
++
++  // Non-LayoutUnit values (e.g. CSS transform / fractional page zoom):
++  // perturb in native float32 ULP space while staying strictly fractional.
++  const int steps = 1 + static_cast<int>(h % 6U);
++
++  auto step_toward = [&](bool up) -> float {
++    const float target =
++        up ? std::numeric_limits<float>::infinity() : 0.0f;
++    float cur = value;
++    for (int i = 0; i < steps; ++i) {
++      cur = std::nextafterf(cur, target);
++    }
++    return cur;
++  };
++
++  float candidate = step_toward(prefer_up);
++  if (!std::isfinite(candidate) || candidate <= 0.0f ||
++      std::floor(candidate) == candidate) {
++    candidate = step_toward(!prefer_up);
++  }
++  if (!std::isfinite(candidate) || candidate <= 0.0f) {
++    return value;
++  }
++  return candidate;
++}
++
++// Perturbs only sub-pixel fractional ClientRects in native float32 space so:
++// 1. Explicit integer CSS boxes (width: 100px; height: 24px) stay exact.
++// 2. Math.fround(rect.width) === rect.width holds identically to clean Blink.
++// 3. Scroll offsets (x, y) never alter an element's width or height.
++inline void ApplyDDShiftClientRectNoise(gfx::RectF* rect) {
++  const uint32_t seed = GetDDShiftClientRectsSeed();
++  if (seed == 0 || !rect || rect->width() <= 0.0f || rect->height() <= 0.0f) {
++    return;
++  }
++  const float orig_w = rect->width();
++  const float orig_h = rect->height();
++  const uint32_t w_bits = std::bit_cast<uint32_t>(orig_w);
++  const uint32_t h_bits = std::bit_cast<uint32_t>(orig_h);
++  rect->set_width(
++      PerturbDDShiftFractionalFloat(orig_w, seed, 0x43525731U ^ h_bits));
++  rect->set_height(
++      PerturbDDShiftFractionalFloat(orig_h, seed, 0x43524832U ^ w_bits));
++}
++
++// Applies a deterministic multiplicative float32 micro-factor per
++// (profile_seed, font_family, font_size) to Canvas2D / OffscreenCanvas2D
++// TextMetrics so Window and Dedicated/Shared/Service Workers match bit-for-bit
++// while preserving linear glyph advance additivity and alignment invariants.
++inline void ApplyDDShiftTextMetricsNoise(float* xpos,
++                                          gfx::RectF* glyph_bounds,
++                                          uint32_t font_signature) {
++  const uint32_t seed = GetDDShiftClientRectsSeed();
++  if (seed == 0 || !xpos || !std::isfinite(*xpos) || *xpos <= 0.0f) {
++    return;
++  }
++  const uint32_t h =
++      DDShiftHardwareMix(seed ^ font_signature ^ 0x544D5831U);
++  const int mag = 1 + static_cast<int>(h % 5U);
++  const float sign = ((h >> 8) & 1U) ? 1.0f : -1.0f;
++  // 2^-16 (~1.5258789e-5f) * mag keeps perturbations subtle (~1e-5..7.6e-5)
++  // while shifting float32 TextMetrics.width across profiles.
++  const float scale = 1.0f + sign * static_cast<float>(mag) * 1.52587890625e-5f;
++  *xpos = (*xpos) * scale;
++  if (glyph_bounds && !glyph_bounds->IsEmpty()) {
++    glyph_bounds->Scale(scale, 1.0f);
++  }
++}
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_CLIENT_RECTS_H_
+diff --git a/third_party/blink/public/common/ddshift_hardware.h b/third_party/blink/public/common/ddshift_hardware.h
+new file mode 100644
+index 0000000000..4009505633
+--- /dev/null
++++ b/third_party/blink/public/common/ddshift_hardware.h
+@@ -0,0 +1,125 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_HARDWARE_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_HARDWARE_H_
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <optional>
++#include <string>
++
++#include "base/command_line.h"
++#include "base/strings/string_number_conversions.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
++
++namespace blink {
++
++inline uint32_t DDShiftHardwareMix(uint32_t value) {
++  value ^= value >> 16;
++  value *= 0x7feb352dU;
++  value ^= value >> 15;
++  value *= 0x846ca68bU;
++  value ^= value >> 16;
++  return value;
++}
++
++inline uint32_t GetDDShiftHardwareSeed() {
++  const base::CommandLine* command_line =
++      base::CommandLine::ForCurrentProcess();
++  if (!command_line->HasSwitch(switches::kDDShiftHardwareSeed)) {
++    return 0;
++  }
++  uint32_t seed = 0;
++  if (!base::StringToUint(
++          command_line->GetSwitchValueASCII(switches::kDDShiftHardwareSeed),
++          &seed)) {
++    return 0;
++  }
++  return seed;
++}
++
++inline std::optional<unsigned int> GetDDShiftHardwareConcurrencyOverride() {
++  const base::CommandLine* command_line =
++      base::CommandLine::ForCurrentProcess();
++  if (!command_line->HasSwitch(switches::kDDShiftHardwareConcurrency)) {
++    return std::nullopt;
++  }
++  unsigned int value = 0;
++  if (!base::StringToUint(command_line->GetSwitchValueASCII(
++                              switches::kDDShiftHardwareConcurrency),
++                          &value) ||
++      value < 1U || value > 64U) {
++    return std::nullopt;
++  }
++  return value;
++}
++
++inline std::optional<float> GetDDShiftDeviceMemoryOverride() {
++  const base::CommandLine* command_line =
++      base::CommandLine::ForCurrentProcess();
++  if (!command_line->HasSwitch(switches::kDDShiftDeviceMemory)) {
++    return std::nullopt;
++  }
++  double value = 0.0;
++  if (!base::StringToDouble(command_line->GetSwitchValueASCII(
++                                switches::kDDShiftDeviceMemory),
++                            &value)) {
++    return std::nullopt;
++  }
++  for (double allowed : {0.25, 0.5, 1.0, 2.0, 4.0, 8.0}) {
++    if (value == allowed) {
++      return static_cast<float>(value);
++    }
++  }
++  return std::nullopt;
++}
++
++inline std::optional<int64_t> GetDDShiftVirtualStorageQuota(
++    int64_t usage_in_bytes) {
++  const uint32_t seed = GetDDShiftHardwareSeed();
++  if (seed == 0) {
++    return std::nullopt;
++  }
++  // 60% of 256 GiB, 512 GiB or 1 TiB virtual disk tiers, plus a deterministic
++  // 4 KiB-aligned offset so profiles on the same host never share an identical
++  // byte-precise quota.
++  constexpr std::array<int64_t, 3> kBaseQuotas = {
++      164926744166LL,
++      329853488332LL,
++      659706976665LL,
++  };
++  const uint32_t tier = DDShiftHardwareMix(seed ^ 0x5107a9e1U) % 3U;
++  const int64_t offset =
++      static_cast<int64_t>(DDShiftHardwareMix(seed ^ 0x5107a9e2U) & 0xFFFFFU) *
++      4096LL;
++  const int64_t quota = kBaseQuotas[tier] + offset;
++  return std::max(quota, std::max<int64_t>(0, usage_in_bytes) +
++                             (int64_t{64} << 30));
++}
++
++inline bool ShouldStabilizeDDShiftBattery() {
++  return GetDDShiftHardwareSeed() != 0;
++}
++
++inline std::string GetDDShiftHardwareHexId(uint32_t seed, uint32_t domain) {
++  static constexpr std::array<char, 16> kHex = {
++      '0', '1', '2', '3', '4', '5', '6', '7',
++      '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
++  std::string out;
++  out.reserve(64);
++  for (uint32_t i = 0; i < 8U; ++i) {
++    uint32_t word = DDShiftHardwareMix(seed ^ (domain * 0x9e3779b1U) ^
++                                        (i * 0x85ebca77U));
++    for (int shift = 28; shift >= 0; shift -= 4) {
++      out.push_back(kHex[(word >> shift) & 0xFU]);
++    }
++  }
++  return out;
++}
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_HARDWARE_H_
+diff --git a/third_party/blink/public/common/ddshift_media_devices.h b/third_party/blink/public/common/ddshift_media_devices.h
+new file mode 100644
+index 0000000000..7ab405ead6
+--- /dev/null
++++ b/third_party/blink/public/common/ddshift_media_devices.h
+@@ -0,0 +1,203 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_MEDIA_DEVICES_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_MEDIA_DEVICES_H_
++
++#include <optional>
++#include <string>
++#include <string_view>
++
++#include "base/command_line.h"
++#include "base/strings/string_util.h"
++#include "build/build_config.h"
++#include "third_party/blink/public/common/ddshift_hardware.h"
++#include "third_party/blink/public/common/ddshift_platform.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
++
++namespace blink {
++
++enum class DDShiftMediaChassis {
++  kLaptop,
++  kDesktop,
++  kMobile,
++};
++
++struct DDShiftMediaDeviceProfile {
++  bool enabled = false;
++  std::string target_os;  // windows, macos, linux, android, ios
++  DDShiftMediaChassis chassis = DDShiftMediaChassis::kLaptop;
++  bool has_default_audio = true;
++  bool has_communications = false;
++  bool has_builtin_camera = true;
++
++  std::string audio_in_id;
++  std::string video_in_id;
++  std::string audio_out_id;
++  std::string audio_group_id;
++  std::string video_group_id;
++
++  std::string mic_label;
++  std::string default_mic_label;
++  std::string communications_mic_label;
++  std::string camera_label;
++  std::string spk_label;
++  std::string default_spk_label;
++  std::string communications_spk_label;
++};
++
++inline bool DDShiftIsDesktopMacScreenMetric(std::string_view screen_metric) {
++  if (screen_metric.empty()) {
++    return false;
++  }
++  const size_t x1 = screen_metric.find('x');
++  if (x1 == std::string_view::npos) {
++    return false;
++  }
++  const size_t x2 = screen_metric.find('x', x1 + 1);
++  if (x2 == std::string_view::npos) {
++    return false;
++  }
++  const std::string_view dim = screen_metric.substr(0, x2);
++  // External 16:9 desktop displays on macOS (Mac mini / Mac Studio / iMac
++  // external monitor presets) vs MacBook 16:10 / notched Retina panels.
++  return dim == "1920x1080" || dim == "2304x1296" || dim == "2560x1440" ||
++         dim == "3008x1692" || dim == "3840x2160";
++}
++
++inline DDShiftMediaDeviceProfile GetDDShiftMediaDeviceProfile() {
++  DDShiftMediaDeviceProfile profile;
++  const uint32_t hardware_seed = GetDDShiftHardwareSeed();
++  if (hardware_seed == 0) {
++    return profile;
++  }
++
++  const base::CommandLine* command_line =
++      base::CommandLine::ForCurrentProcess();
++  std::optional<DDShiftMediaChassis> explicit_chassis;
++  if (command_line->HasSwitch(switches::kDDShiftMediaDevices)) {
++    const std::string mode = base::ToLowerASCII(
++        command_line->GetSwitchValueASCII(switches::kDDShiftMediaDevices));
++    if (mode == "native" || mode == "off" || mode == "none" ||
++        mode == "false" || mode == "0") {
++      return profile;
++    }
++    if (mode == "virtual:desktop" || mode == "desktop") {
++      explicit_chassis = DDShiftMediaChassis::kDesktop;
++    } else if (mode == "virtual:laptop" || mode == "laptop") {
++      explicit_chassis = DDShiftMediaChassis::kLaptop;
++    } else if (mode == "virtual:mobile" || mode == "mobile") {
++      explicit_chassis = DDShiftMediaChassis::kMobile;
++    } else if (mode != "virtual" && mode != "on" && mode != "1" &&
++               !mode.empty()) {
++      return profile;
++    }
++  }
++
++  const std::optional<DDShiftPlatform> platform = GetDDShiftPlatform();
++  if (platform) {
++    profile.target_os = platform->platform;
++  } else {
++#if BUILDFLAG(IS_WIN)
++    profile.target_os = "windows";
++#elif BUILDFLAG(IS_LINUX)
++    profile.target_os = "linux";
++#elif BUILDFLAG(IS_ANDROID)
++    profile.target_os = "android";
++#else
++    profile.target_os = "macos";
++#endif
++  }
++
++  if (profile.target_os == "android" || profile.target_os == "ios") {
++    profile.chassis = DDShiftMediaChassis::kMobile;
++  } else if (explicit_chassis.has_value()) {
++    profile.chassis = *explicit_chassis;
++  } else if (profile.target_os == "macos" &&
++             command_line->HasSwitch(switches::kDDShiftScreenMetrics) &&
++             DDShiftIsDesktopMacScreenMetric(command_line->GetSwitchValueASCII(
++                 switches::kDDShiftScreenMetrics))) {
++    profile.chassis = DDShiftMediaChassis::kDesktop;
++  } else {
++    profile.chassis = DDShiftMediaChassis::kLaptop;
++  }
++
++  profile.enabled = true;
++  profile.audio_in_id = GetDDShiftHardwareHexId(hardware_seed, 0xA01U);
++  profile.video_in_id = GetDDShiftHardwareHexId(hardware_seed, 0xB02U);
++  profile.audio_out_id = GetDDShiftHardwareHexId(hardware_seed, 0xC03U);
++  profile.audio_group_id = GetDDShiftHardwareHexId(hardware_seed, 0xD04U);
++  profile.video_group_id = GetDDShiftHardwareHexId(hardware_seed, 0xE05U);
++
++  if (profile.target_os == "windows") {
++    profile.has_default_audio = true;
++    profile.has_communications = true;
++    profile.has_builtin_camera =
++        profile.chassis != DDShiftMediaChassis::kDesktop;
++    profile.mic_label = "Microphone (Realtek(R) Audio)";
++    profile.default_mic_label = "Default - Microphone (Realtek(R) Audio)";
++    profile.communications_mic_label =
++        "Communications - Microphone (Realtek(R) Audio)";
++    profile.camera_label = "HD WebCam";
++    profile.spk_label = "Speakers (Realtek(R) Audio)";
++    profile.default_spk_label = "Default - Speakers (Realtek(R) Audio)";
++    profile.communications_spk_label =
++        "Communications - Speakers (Realtek(R) Audio)";
++  } else if (profile.target_os == "linux") {
++    profile.has_default_audio = true;
++    profile.has_communications = false;
++    profile.has_builtin_camera =
++        profile.chassis != DDShiftMediaChassis::kDesktop;
++    profile.mic_label = "Built-in Audio Analog Stereo";
++    profile.default_mic_label = "Default - Built-in Audio Analog Stereo";
++    profile.camera_label = profile.chassis == DDShiftMediaChassis::kDesktop
++                               ? "USB Camera"
++                               : "Integrated Camera";
++    profile.spk_label = "Built-in Audio Analog Stereo";
++    profile.default_spk_label = "Default - Built-in Audio Analog Stereo";
++  } else if (profile.target_os == "android") {
++    profile.has_default_audio = true;
++    profile.has_communications = false;
++    profile.has_builtin_camera = true;
++    profile.mic_label = "Android Audio Input";
++    profile.default_mic_label = "Default";
++    profile.camera_label = "camera2 1, facing front";
++    profile.spk_label = "Speakerphone";
++    profile.default_spk_label = "Default";
++  } else if (profile.target_os == "ios") {
++    profile.has_default_audio = true;
++    profile.has_communications = false;
++    profile.has_builtin_camera = true;
++    profile.mic_label = "iPhone Microphone";
++    profile.default_mic_label = "Default - iPhone Microphone";
++    profile.camera_label = "Front Camera";
++    profile.spk_label = "Speaker";
++    profile.default_spk_label = "Default - Speaker";
++  } else {
++    // macOS
++    profile.has_default_audio = true;
++    profile.has_communications = false;
++    if (profile.chassis == DDShiftMediaChassis::kDesktop) {
++      profile.has_builtin_camera = false;
++      profile.mic_label = "External Microphone";
++      profile.default_mic_label = "Default - External Microphone";
++      profile.camera_label = "USB HD Camera";
++      profile.spk_label = "Mac mini Speakers (Built-in)";
++      profile.default_spk_label = "Default - Mac mini Speakers (Built-in)";
++    } else {
++      profile.has_builtin_camera = true;
++      profile.mic_label = "MacBook Pro Microphone (Built-in)";
++      profile.default_mic_label = "Default - MacBook Pro Microphone (Built-in)";
++      profile.camera_label = "FaceTime HD Camera";
++      profile.spk_label = "MacBook Pro Speakers (Built-in)";
++      profile.default_spk_label = "Default - MacBook Pro Speakers (Built-in)";
++    }
++  }
++
++  return profile;
++}
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_MEDIA_DEVICES_H_
+diff --git a/third_party/blink/public/common/ddshift_platform.h b/third_party/blink/public/common/ddshift_platform.h
+new file mode 100644
+index 0000000000..5b7392fc86
+--- /dev/null
++++ b/third_party/blink/public/common/ddshift_platform.h
+@@ -0,0 +1,97 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_PLATFORM_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_PLATFORM_H_
++
++#include <optional>
++#include <string>
++#include <vector>
++
++#include "base/command_line.h"
++#include "base/strings/string_split.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
++
++namespace blink {
++
++struct DDShiftPlatform {
++  std::string platform;          // windows, macos, linux, android, ios
++  std::string platform_version;  // e.g. 10.0.0, 14.0.0, 18.2
++  std::string architecture;      // x86_64 or arm64
++  std::string model;             // optional mobile model, e.g. Pixel 9, iPhone
++
++  bool is_mobile() const {
++    return platform == "android" || platform == "ios";
++  }
++};
++
++inline std::optional<DDShiftPlatform> GetDDShiftPlatform() {
++  const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
++  if (!command_line->HasSwitch(switches::kDDShiftPlatform)) {
++    return std::nullopt;
++  }
++  const std::string value =
++      command_line->GetSwitchValueASCII(switches::kDDShiftPlatform);
++  const std::vector<std::string> parts =
++      base::SplitString(value, ":", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (parts.size() != 3 && parts.size() != 4) {
++    return std::nullopt;
++  }
++  DDShiftPlatform result{
++      parts[0], parts[1], parts[2], parts.size() == 4 ? parts[3] : std::string()};
++  if (result.platform != "windows" && result.platform != "macos" &&
++      result.platform != "linux" && result.platform != "android" &&
++      result.platform != "ios") {
++    return std::nullopt;
++  }
++  if (result.architecture != "x86_64" && result.architecture != "arm64") {
++    return std::nullopt;
++  }
++  if (result.model.empty()) {
++    if (result.platform == "android") {
++      result.model = "Pixel 9";
++    } else if (result.platform == "ios") {
++      result.model = "iPhone";
++    }
++  }
++  return result;
++}
++
++inline std::string DDShiftUaPlatform(const DDShiftPlatform& platform) {
++  if (platform.platform == "windows") {
++    return "Windows";
++  }
++  if (platform.platform == "macos") {
++    return "macOS";
++  }
++  if (platform.platform == "android") {
++    return "Android";
++  }
++  if (platform.platform == "ios") {
++    return "iOS";
++  }
++  return "Linux";
++}
++
++inline std::string DDShiftNavigatorPlatform(const DDShiftPlatform& platform) {
++  if (platform.platform == "windows") {
++    return "Win32";
++  }
++  if (platform.platform == "macos") {
++    return "MacIntel";
++  }
++  if (platform.platform == "android") {
++    return "Linux armv81";
++  }
++  if (platform.platform == "ios") {
++    return "iPhone";
++  }
++  // Chrome freezes navigator.platform to "Linux x86_64" on desktop Linux
++  // (including Linux arm64) under Reduced User-Agent / GetReducedNavigatorPlatform.
++  return "Linux x86_64";
++}
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_PLATFORM_H_
+diff --git a/third_party/blink/public/common/ddshift_port_scan.h b/third_party/blink/public/common/ddshift_port_scan.h
+new file mode 100644
+index 0000000000..6bd060a011
+--- /dev/null
++++ b/third_party/blink/public/common/ddshift_port_scan.h
+@@ -0,0 +1,79 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_PORT_SCAN_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_PORT_SCAN_H_
++
++#include <string>
++#include <string_view>
++
++#include "base/command_line.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
++
++namespace blink {
++
++inline bool IsDDShiftLoopbackHost(std::string_view raw_host) {
++  std::string host = base::ToLowerASCII(raw_host);
++  while (!host.empty() && host.back() == '.') {
++    host.pop_back();
++  }
++  if (host.size() >= 2 && host.front() == '[' && host.back() == ']') {
++    host = host.substr(1, host.size() - 2);
++  }
++  if (host.empty()) {
++    return false;
++  }
++  if (host == "localhost" || host == "0.0.0.0" || host == "::1" ||
++      host == "::" || host == "0:0:0:0:0:0:0:1" || host == "0:0:0:0:0:0:0:0" ||
++      host == "::ffff:0.0.0.0" || host == "::ffff:0:0" ||
++      host == "::ffff:0000:0000" || host == "0:0:0:0:0:ffff:0:0" ||
++      host == "0:0:0:0:0:ffff:0.0.0.0") {
++    return true;
++  }
++  if (host.size() > 10 &&
++      host.compare(host.size() - 10, 10, ".localhost") == 0) {
++    return true;
++  }
++  if (host.rfind("127.", 0) == 0 || host.rfind("::ffff:127.", 0) == 0 ||
++      host.rfind("::ffff:7f", 0) == 0) {
++    return true;
++  }
++  return false;
++}
++
++inline bool ShouldBlockDDShiftPortScan(std::string_view initiator_host,
++                                        std::string_view target_host,
++                                        int target_port) {
++  const base::CommandLine* cmd = base::CommandLine::ForCurrentProcess();
++  if (!cmd || !cmd->HasSwitch(switches::kDDShiftPortScanProtection)) {
++    return false;
++  }
++  if (!IsDDShiftLoopbackHost(target_host)) {
++    return false;
++  }
++  if (IsDDShiftLoopbackHost(initiator_host)) {
++    return false;
++  }
++  const std::string allow_raw =
++      cmd->GetSwitchValueASCII(switches::kDDShiftPortScanProtection);
++  if (!allow_raw.empty() && allow_raw != "1" && allow_raw != "true" &&
++      allow_raw != "on" && target_port > 0) {
++    for (std::string_view token : base::SplitStringPiece(
++             allow_raw, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
++      int allowed_port = 0;
++      if (base::StringToInt(token, &allowed_port) &&
++          allowed_port == target_port) {
++        return false;
++      }
++    }
++  }
++  return true;
++}
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_PORT_SCAN_H_
+diff --git a/third_party/blink/public/common/ddshift_switches.h b/third_party/blink/public/common/ddshift_switches.h
+new file mode 100644
+index 0000000000..76bf3168ef
+--- /dev/null
++++ b/third_party/blink/public/common/ddshift_switches.h
+@@ -0,0 +1,112 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_SWITCHES_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_SWITCHES_H_
++
++namespace blink::switches {
++
++// Restricts pixel readback for 2D canvas contexts in this browser profile.
++inline constexpr char kDDShiftBlockCanvasReadback[] =
++    "ddshift-block-canvas-readback";
++
++// Disables the optional WebGL extension that exposes the unmasked GPU strings.
++inline constexpr char kDDShiftBlockWebGLDebugInfo[] =
++    "ddshift-block-webgl-debug-info";
++
++// Limits the amount of processor and memory information exposed to the web.
++inline constexpr char kDDShiftLimitHardwareReporting[] =
++    "ddshift-limit-hardware-reporting";
++
++// Overrides navigator.hardwareConcurrency in window and worker contexts.
++inline constexpr char kDDShiftHardwareConcurrency[] =
++    "ddshift-hardware-concurrency";
++
++// Overrides navigator.deviceMemory and Device-Memory client hints.
++inline constexpr char kDDShiftDeviceMemory[] = "ddshift-device-memory";
++
++// Per-profile seed for storage quota, audio metadata, battery and media
++// device anti-correlation.
++inline constexpr char kDDShiftHardwareSeed[] = "ddshift-hardware-seed";
++
++// Controls virtual media device synthesis: "native" keeps host devices while
++// preserving hardware-seed quota/battery/audio anti-correlation; "virtual",
++// "virtual:laptop", "virtual:desktop", or "virtual:mobile" synthesizes
++// chassis-consistent per-profile virtual media devices.
++inline constexpr char kDDShiftMediaDevices[] = "ddshift-media-devices";
++
++// Keeps navigator.webdriver false even when the browser was started by an
++// automation client that enables the automation-controlled runtime feature.
++inline constexpr char kDDShiftHideWebdriver[] =
++    "ddshift-hide-webdriver";
++
++// Overrides the web-visible screen geometry: WIDTHxHEIGHTxDEPTH@DPR.
++inline constexpr char kDDShiftScreenMetrics[] =
++    "ddshift-screen-metrics";
++
++// Overrides the web-visible platform: windows|macos|linux:version:x86_64|arm64.
++inline constexpr char kDDShiftPlatform[] = "ddshift-platform";
++
++// Overrides the unmasked WebGL vendor and renderer strings.
++inline constexpr char kDDShiftWebglVendor[] = "ddshift-webgl-vendor";
++inline constexpr char kDDShiftWebglRenderer[] = "ddshift-webgl-renderer";
++
++// Selects a stable WebGL parameter and extension profile.
++inline constexpr char kDDShiftWebglProfile[] = "ddshift-webgl-profile";
++
++// Overrides the WebGPU adapter info strings.
++inline constexpr char kDDShiftWebgpuVendor[] = "ddshift-webgpu-vendor";
++inline constexpr char kDDShiftWebgpuArchitecture[] =
++    "ddshift-webgpu-architecture";
++inline constexpr char kDDShiftWebgpuDevice[] = "ddshift-webgpu-device";
++
++// Emits a Chrome-compatible brand list and product token.
++inline constexpr char kDDShiftBrand[] = "ddshift-brand";
++inline constexpr char kDDShiftBrandVersion[] = "ddshift-brand-version";
++inline constexpr char kDDShiftBrandFullVersion[] =
++    "ddshift-brand-full-version";
++
++// URL opened by the DDShift toolbar button for the current session.
++inline constexpr char kDDShiftWorkbenchURL[] = "ddshift-workbench-url";
++
++// Adds deterministic per-profile noise to canvas and WebGL pixel readbacks.
++inline constexpr char kDDShiftCanvasNoise[] = "ddshift-canvas-noise";
++
++// Adds deterministic float32 sub-pixel perturbation to fractional ClientRects
++// and Canvas/OffscreenCanvas TextMetrics advances.
++inline constexpr char kDDShiftClientRectsNoise[] =
++    "ddshift-client-rects-noise";
++
++// Adds deterministic per-profile noise to rendered and decoded audio samples.
++inline constexpr char kDDShiftAudioNoise[] = "ddshift-audio-noise";
++
++// Sets the renderer ICU default locale for Intl and locale-aware formatting.
++inline constexpr char kDDShiftLocale[] = "ddshift-locale";
++
++// Replaces the platform speech-synthesis voice list with a stable set.
++inline constexpr char kDDShiftSpeechVoices[] = "ddshift-speech-voices";
++
++// Narrows same-OS host speechSynthesis voices to a factory baseline subset.
++inline constexpr char kDDShiftSpeechFactoryOnly[] =
++    "ddshift-speech-factory-only";
++
++// Restricts locally matched CSS families to a cross-platform allowlist.
++inline constexpr char kDDShiftFontFilter[] = "ddshift-font-filter";
++
++// Optional directory containing bundled SIL OFL cross-OS substitute fonts
++// (e.g. windows/selawik-regular.ttf). Auto-discovered from app Resources when unset.
++inline constexpr char kDDShiftCrossOsFontsDir[] =
++    "ddshift-cross-os-fonts-dir";
++
++// Synthesizes/replaces WebRTC public ICE candidate IP with the proxy exit IP.
++inline constexpr char kDDShiftWebrtcPublicIp[] = "ddshift-webrtc-public-ip";
++
++// Blocks remote (non-loopback) pages from probing local loopback ports via
++// HTTP subresources or WebSocket. Optional value: comma-separated allowlist ports.
++inline constexpr char kDDShiftPortScanProtection[] =
++    "ddshift-port-scan-protection";
++
++}  // namespace blink::switches
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_SWITCHES_H_
+diff --git a/third_party/blink/public/common/ddshift_webgl_info.h b/third_party/blink/public/common/ddshift_webgl_info.h
+new file mode 100644
+index 0000000000..8326ad967e
+--- /dev/null
++++ b/third_party/blink/public/common/ddshift_webgl_info.h
+@@ -0,0 +1,44 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_WEBGL_INFO_H_
++#define THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_WEBGL_INFO_H_
++
++#include <optional>
++#include <string>
++
++#include "base/command_line.h"
++#include "third_party/blink/public/common/ddshift_switches.h"
++
++namespace blink {
++
++inline std::optional<std::string> GetDDShiftWebglVendor() {
++  const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
++  if (!command_line->HasSwitch(switches::kDDShiftWebglVendor)) {
++    return std::nullopt;
++  }
++  std::string value =
++      command_line->GetSwitchValueASCII(switches::kDDShiftWebglVendor);
++  if (value.empty() || value.size() > 256) {
++    return std::nullopt;
++  }
++  return value;
++}
++
++inline std::optional<std::string> GetDDShiftWebglRenderer() {
++  const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
++  if (!command_line->HasSwitch(switches::kDDShiftWebglRenderer)) {
++    return std::nullopt;
++  }
++  std::string value =
++      command_line->GetSwitchValueASCII(switches::kDDShiftWebglRenderer);
++  if (value.empty() || value.size() > 512) {
++    return std::nullopt;
++  }
++  return value;
++}
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_DDSHIFT_WEBGL_INFO_H_

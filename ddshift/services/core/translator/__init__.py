@@ -1,0 +1,141 @@
+"""Native Chrome Translate local gateway, multi-engine backend, and SQLite cache.
+
+Powers Chromium's built-in full-page Translate UI (address-bar icon, right-click
+"Translate to ...", auto-offer bubble, lossless "Show original") without Google
+API dependency and without loading any browser extension. Outbound translation
+requests route strictly through each requesting profile's bound proxy (fail-closed
+when the proxy is unreachable), and Chromium connects to a dedicated random-port
+loopback translate gateway so the main control panel port (8765) is never exposed
+in ``--moltskin-port-scan-protection``.
+"""
+
+from __future__ import annotations
+
+import httpx
+
+from .. import config, db, security
+from .config_cache import (
+    SETTING_DISPLAY_MODE,
+    SETTING_ENABLED,
+    SETTING_ENGINE,
+    SETTING_TARGET_LANG,
+    SUPPORTED_TARGET_LANGS,
+    VALID_DISPLAY_MODES,
+    VALID_ENGINES,
+    _BING_LANG_MAP,
+    _BROWSER_UA,
+    _CACHE_LOCK,
+    _CACHE_MAX_ROWS,
+    _CACHE_PRUNE_BATCH,
+    _CACHE_READY_DB,
+    _GOOGLE_LANG_MAP,
+    _SKIP_TEXT_RE,
+    _SUPPORTED_LANG_CODES,
+    _cache_get_many,
+    _cache_key,
+    _cache_put_many,
+    _ensure_cache_table,
+    clear_cache,
+    get_cache_count,
+    get_translate_config,
+    get_translate_token,
+    normalize_target_lang,
+    parse_translate_token,
+    resolve_profile_proxy_url,
+    update_translate_config,
+    verify_translate_token,
+)
+from .element_js import (
+    CHROME_LANGUAGE_MAP,
+    native_translate_script_url,
+    native_translate_security_origin,
+    render_chrome_language_list,
+    render_native_element_js,
+)
+from .engines import (
+    _BING_LOCK,
+    _BING_PROXY_SESSIONS,
+    _BING_SESSION,
+    _bing_lang,
+    _bing_post_chunk,
+    _get_bing_session,
+    _google_lang,
+    _translate_bing,
+    _translate_google,
+    _translate_llm,
+    _translate_mymemory,
+    translate_batch,
+)
+from .gateway import (
+    _GATEWAY_LOCK,
+    _GATEWAY_PORT,
+    _GATEWAY_SERVER,
+    _MAX_GATEWAY_BODY_BYTES,
+    _DaemonThreadingHTTPServer,
+    _TranslateGatewayHandler,
+    ensure_translate_gateway,
+    get_translate_gateway_port,
+    stop_translate_gateway,
+)
+
+__all__ = [
+    "CHROME_LANGUAGE_MAP",
+    "SETTING_DISPLAY_MODE",
+    "SETTING_ENABLED",
+    "SETTING_ENGINE",
+    "SETTING_TARGET_LANG",
+    "SUPPORTED_TARGET_LANGS",
+    "VALID_DISPLAY_MODES",
+    "VALID_ENGINES",
+    "_BING_LANG_MAP",
+    "_BING_LOCK",
+    "_BING_PROXY_SESSIONS",
+    "_BING_SESSION",
+    "_BROWSER_UA",
+    "_CACHE_LOCK",
+    "_CACHE_MAX_ROWS",
+    "_CACHE_PRUNE_BATCH",
+    "_CACHE_READY_DB",
+    "_GATEWAY_LOCK",
+    "_GATEWAY_PORT",
+    "_GATEWAY_SERVER",
+    "_GOOGLE_LANG_MAP",
+    "_MAX_GATEWAY_BODY_BYTES",
+    "_SKIP_TEXT_RE",
+    "_SUPPORTED_LANG_CODES",
+    "_DaemonThreadingHTTPServer",
+    "_TranslateGatewayHandler",
+    "_bing_lang",
+    "_bing_post_chunk",
+    "_cache_get_many",
+    "_cache_key",
+    "_cache_put_many",
+    "_ensure_cache_table",
+    "_get_bing_session",
+    "_google_lang",
+    "_translate_bing",
+    "_translate_google",
+    "_translate_llm",
+    "_translate_mymemory",
+    "clear_cache",
+    "config",
+    "db",
+    "ensure_translate_gateway",
+    "get_cache_count",
+    "get_translate_config",
+    "get_translate_gateway_port",
+    "get_translate_token",
+    "httpx",
+    "native_translate_script_url",
+    "native_translate_security_origin",
+    "normalize_target_lang",
+    "parse_translate_token",
+    "render_chrome_language_list",
+    "render_native_element_js",
+    "resolve_profile_proxy_url",
+    "security",
+    "stop_translate_gateway",
+    "translate_batch",
+    "update_translate_config",
+    "verify_translate_token",
+]
