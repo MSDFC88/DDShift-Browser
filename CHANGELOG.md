@@ -1,5 +1,18 @@
 # Changelog
 
+## 2027.1.0103 — 2027-01-01
+
+### Sidebar Aligned With DD Studio, User Settings Page, App Password & 2FA, Settings Error Fix
+
+- **Sidebar Icons Removed**: the remaining sidebar icons are gone — the brand logo image at the top-left and every icon in the plugin navigation groups (社媒运营 / AI / 跨境电商). Sidebar text is now 15px bold with DD Studio's colors (`#4b5563`, active `#111` on white with a 4px accent bar), and the brand title uses DD Studio's font stack.
+- **Menu Cleanup**: the duplicate 「设置」 sidebar item is removed. The bottom-left user menu is now 用户设置 / 设置 / 授权 / 关于 DD Shift — 「设置」 opens the settings page (previously 「数据备份与迁移」), and 「用户设置」 opens the new standalone page.
+- **User Settings Page**: new page with three rows, matching DD Studio:
+  - **Username** — shown at the bottom-left chip and stored only on this computer.
+  - **App Password** — stored as salt + scrypt hash in `lock.json` (never plaintext). Once enabled, the panel is locked (HTTP 423) until the password is entered; options 「启动软件时要输密码」 and 「收到托盘后再打开要输密码」; 5 wrong tries wait 60 seconds. Forgetting it cannot be recovered without clearing app data.
+  - **Two-Factor Authentication (TOTP)** — scan the QR with Google Authenticator or similar, confirm with a 6-digit code, get 8 one-time recovery codes; changing or turning off the password and turning off 2FA require the phone code or a recovery code.
+- **UI Font Preset**: the 「无衬线」 font choice now applies (it previously had no CSS rule); the default 「DD Studio」 preset uses the same font stack as DD Studio.
+- **Settings Page Error Fix**: the red toast `Cannot set properties of null (setting 'innerHTML')` on Settings → 数据与备份 no longer appears. The rebrand removed the sidebar engine card that `renderEngine()` still wrote into, which aborted the rest of the settings loading (profile defaults, update status, kernels, AI security, etc.).
+
 ## 2027.1.0102 — 2027-01-01
 
 ### Startup Fix

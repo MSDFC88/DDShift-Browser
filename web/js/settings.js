@@ -289,12 +289,13 @@ function renderEngine(engine) {
     setEngineFields("f");
     renderEditorSettings();
   }
+  // 侧栏改版后不再有引擎卡片，存在时才写入，避免空元素报错中断设置页加载
   const card = $("engineCard");
   const chromium = engine.chromium;
   const version = chromium?.version || (chromium?.available ? "需选择版本" : "未就绪");
   const hostText = [chromium?.host_os, chromium?.host_arch].filter(Boolean).join(" · ") || "本机";
   const shortHost = [String(chromium?.host_os || "").split(" ")[0], chromium?.host_arch].filter(Boolean).join(" · ") || "本机";
-  card.innerHTML = `<div class="engine-row"><strong>内核</strong><small>${esc(version)}</small></div>
+  if (card) card.innerHTML = `<div class="engine-row"><strong>内核</strong><small>${esc(version)}</small></div>
     <div class="engine-row"><strong>宿主</strong><small>${esc(shortHost)}</small></div>`;
   const installedHtml = (chromium?.installed_versions || []).map((b) => esc(b.version)).join("<br>") || "—";
   $("enginePanel").innerHTML = `

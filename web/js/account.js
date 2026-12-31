@@ -42,9 +42,9 @@
     openModal("aboutMask");
   }
   const UACTIONS = {
-    user: () => gotoSetting("general"),
+    user: () => { if (typeof go === "function") go("user-settings"); window.loadUserAccount?.(); },
+    settings: () => gotoSetting("general"),
     auth: () => openLicenseDialog(),
-    bk: () => gotoSetting("data"),
     about: () => openAbout(),
   };
   document.querySelectorAll("[data-umenu]").forEach((btn) => {

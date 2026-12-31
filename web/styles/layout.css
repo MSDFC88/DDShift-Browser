@@ -30,12 +30,8 @@
 .window-emblem img { display: block; width: 2.6em; height: auto; }
 .brand img { flex: none; width: 30px; height: 28px; object-fit: contain; display: block; }
 .brand-name {
-  font: 650 20px/1 "DDShift Display", "Inter", system-ui, sans-serif;
-  color: #0d1c18;
-  letter-spacing: -.022em;
-  font-synthesis: none;
-  font-kerning: normal;
-  -webkit-font-smoothing: antialiased;
+  font-size: 16px; font-weight: 700; line-height: 1.25; color: #444;
+  letter-spacing: 0; -webkit-font-smoothing: antialiased;
 }
 .brand-ver { margin-inline-start: auto; color: #475569; background: #eef0f4;
   border: 1px solid #dfe3ea; padding: 1.5px 5.5px; border-radius: 5px;
@@ -63,7 +59,7 @@
 .nav-sec-label:first-child { padding-top: 2px; }
 .nav-item {
   position: relative; display: flex; align-items: center; gap: 10px; min-height: 35px; padding: 0 11px;
-  border-radius: 8px; color: #3c4759; cursor: pointer; font-size: 13px; font-weight: 500;
+  border-radius: 8px; color: #4b5563; cursor: pointer; font-size: 15px; font-weight: 700; line-height: 1.35;
   text-decoration: none; border: 0; background: transparent; width: 100%; text-align: start;
   transition: background .13s ease, color .13s ease, box-shadow .13s ease;
 }
@@ -74,12 +70,12 @@ button.nav-item { width: 100%; border: 0; background: transparent; font: inherit
   outline-offset: -1px;
 }
 .nav-item.active {
-  background: #ffffff; color: #0d1624; font-weight: 600;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 5%), 0 2px 6px rgb(15 23 42 / 4%), 0 0 0 1px rgb(15 23 42 / 7%);
+  background: #ffffff; color: #111; font-weight: 700;
+  box-shadow: 0 2px 10px #0000000d;
 }
 .nav-item.active::before {
-  content: ""; position: absolute; inset-inline-start: 0; top: 8px; bottom: 8px;
-  width: 2.5px; border-radius: 999px; background: var(--nav-accent, #176251);
+  content: ""; position: absolute; inset-inline-start: 0; top: 0; bottom: 0;
+  width: 4px; border-radius: 999px; background: var(--nav-accent, #176251);
 }
 .nav-item .i {
   width: 18px; height: 18px; stroke-width: 1.85; color: #2b3648;

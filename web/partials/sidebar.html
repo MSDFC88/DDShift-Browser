@@ -1,7 +1,6 @@
   <aside class="side" id="sidePanel" data-ws-mode="base" aria-label="主导航">
     <div class="brand camo-header">
       <span class="camo-print" aria-hidden="true"></span>
-      <img src="/logo.svg" width="30" height="30" alt="">
       <div class="brand-name" translate="no">DD Shift</div>
       <span class="brand-ver" id="brandVer" data-no-i18n>__DDSHIFT_VERSION__</span>
       <button type="button" class="mobile-nav-btn" id="mobileNavBtn" aria-controls="mobileNavDrawer"
@@ -56,9 +55,6 @@
           <span>回收站</span>
           <span class="count nav-trash-count" id="navTrash" hidden>0</span>
         </a>
-        <a class="nav-item" href="#/settings" data-page="settings">
-          <span>设置</span>
-        </a>
       </div>
 
 <!-- @extensions sidebar -->
@@ -67,13 +63,12 @@
     <div class="side-foot side-user">
       <div class="uchip" id="uchip" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="false" aria-controls="umenu">
         <span class="uavatar" aria-hidden="true">DD</span>
-        <span class="uname">DD 管理员</span>
-        <svg class="i uchev" aria-hidden="true"><use href="#i-chev"/></svg>
+        <span class="uname" id="unameLabel">DD 管理员</span>
       </div>
       <div class="umenu" id="umenu" role="menu" hidden>
         <button type="button" class="umenu-item" data-umenu="user" role="menuitem">用户设置</button>
+        <button type="button" class="umenu-item" data-umenu="settings" role="menuitem">设置</button>
         <button type="button" class="umenu-item" data-umenu="auth" role="menuitem">授权</button>
-        <button type="button" class="umenu-item" data-umenu="bk" role="menuitem">数据备份与迁移</button>
         <button type="button" class="umenu-item" data-umenu="about" role="menuitem">关于 DD Shift</button>
       </div>
     </div>

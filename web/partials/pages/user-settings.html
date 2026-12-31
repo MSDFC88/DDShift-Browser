@@ -1,0 +1,64 @@
+    <!-- ============ 用户设置 ============ -->
+    <section class="page" id="page-user-settings" data-page="user-settings">
+      <header class="page-head">
+        <div class="page-title">
+          <h1>用户设置</h1>
+          <p>用户名、软件密码与两步验证</p>
+        </div>
+      </header>
+      <div class="scroll" id="userSettingsScroll">
+        <div class="settings-grid">
+          <div class="panel">
+            <div class="panel-head st-panel-head"><span class="st-head-title"><span>用户设置</span></span></div>
+            <div class="panel-body">
+              <div class="ua-row">
+                <strong class="ua-label">用户名</strong>
+                <input type="text" class="input" id="uaName" maxlength="20" placeholder="给自己起个名字" style="max-width:240px" autocomplete="off">
+                <button type="button" class="btn primary" id="uaNameSave">保存</button>
+                <span class="ua-msg" id="uaNameMsg"></span>
+                <div class="ua-note">显示在左下角，只存在本机。</div>
+              </div>
+
+              <div class="ua-row">
+                <strong class="ua-label">软件密码</strong>
+                <span class="ua-state" id="uaPwStatus">未启用</span>
+                <input type="password" class="input" id="uaPwCur" placeholder="当前密码" maxlength="200" style="max-width:150px" autocomplete="off">
+                <input type="password" class="input" id="uaPwNew" placeholder="新密码（至少 4 位）" maxlength="200" style="max-width:190px" autocomplete="off">
+                <input type="password" class="input" id="uaPwNew2" placeholder="再输一次" maxlength="200" style="max-width:150px" autocomplete="off">
+                <input type="text" class="input" id="uaPwTf" placeholder="手机口令" maxlength="14" style="max-width:120px" autocomplete="off">
+                <button type="button" class="btn primary" id="uaPwSave">保存</button>
+                <button type="button" class="btn" id="uaPwOff" hidden>关闭软件密码</button>
+                <span class="ua-msg" id="uaPwMsg"></span>
+                <div class="ua-note">启用后打开软件要输入密码；导出账号、导出备份前也要输入。密码不明文保存。<b style="color:#b91c1c">忘了密码无法找回，只能清空软件数据重来，请记牢。</b></div>
+                <div class="ua-opts" id="uaPwOpts" hidden>
+                  <button type="button" class="ua-chip" id="uaOptStart">启动软件时要输密码：开</button>
+                  <button type="button" class="ua-chip" id="uaOptRelock">收到托盘后再打开要输密码：开</button>
+                  <div class="ua-note">点一下切换开 / 关。修改要先在「当前密码」里输入密码。</div>
+                </div>
+              </div>
+
+              <div class="ua-row">
+                <strong class="ua-label">两步验证</strong>
+                <span class="ua-state" id="uaTfStatus">未启用</span>
+                <button type="button" class="btn primary" id="uaTfStart">开启两步验证</button>
+                <button type="button" class="btn" id="uaTfOff" hidden>关闭两步验证</button>
+                <span class="ua-msg" id="uaTfMsg"></span>
+                <div class="ua-note">用手机上的验证器 App（Google Authenticator 等）扫码。开启后，导出账号、导出备份、改密码、关闭密码都要再输一次 6 位口令。需要先设好软件密码，点开启时会让你先在最上面「当前密码」里输入密码。</div>
+                <div class="ua-tfbox" id="uaTfBox" hidden>
+                  <div class="ua-qr" id="uaTfQr"></div>
+                  <div class="ua-tfside">
+                    <div class="ua-note">扫码后输入 App 里显示的 6 位口令确认：</div>
+                    <div class="ua-tfconfirm">
+                      <input type="text" class="input" id="uaTfCode" maxlength="6" placeholder="6 位口令" style="max-width:130px" autocomplete="off">
+                      <button type="button" class="btn primary" id="uaTfOn">确认开启</button>
+                    </div>
+                    <div class="ua-note" id="uaTfSec"></div>
+                  </div>
+                </div>
+                <div class="ua-rec" id="uaTfRec" hidden></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>

@@ -24,6 +24,7 @@ from ddshift import __version__
 
 from . import (
     adspower_compat,
+    app_lock,
     bitbrowser_compat,
     cdp,
     config,
@@ -257,6 +258,7 @@ async def lifespan(app: FastAPI):
     config.ensure_dirs()
     db.init_db()
     task_state.recover_interrupted()
+    app_lock.init_on_start()
     if os.environ.get("DDSHIFT_SEED_DEFAULTS") == "1":
         workspace_defaults.ensure_default_workspace()
     get_token()
@@ -571,6 +573,19 @@ async def auth_middleware(request: Request, call_next):
                     status_code=403,
                     content={"error": {"code": "LICENSE_REQUIRED", "message": "软件未授权，请先激活"}},
                 )
+
+    # 3c. 软件密码：设置后未解锁前只放行解锁/两步验证相关接口
+    if path.startswith("/api/v1") and app_lock.is_locked():
+        _lock_path = path.rstrip("/")
+        if not (
+            _lock_path == "/api/v1/health"
+            or _lock_path == "/api/v1/user-account/pw/unlock"
+            or _lock_path.startswith("/api/v1/license")
+        ):
+            return JSONResponse(
+                status_code=423,
+                content={"error": {"code": "APP_LOCKED", "message": "软件已锁定"}},
+            )
 
     # 4. Track external AI Agent ownership on /api/v1/profiles/{id}/...
     if agent_hdr and path.startswith("/api/v1/profiles/"):

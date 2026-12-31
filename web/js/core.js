@@ -532,6 +532,7 @@ async function authedFetch(path, options = {}, _retriedAuth = false) {
     headers,
   });
   syncServerVersion(res.headers?.get?.("X-DDShift-Version"));
+  if (res.status === 423) window.__ddshiftShowLock?.();
   if (res.status === 401 && usedDefaultAuth && !_HAS_INJECTED_TOKEN && !_retriedAuth) {
     try { sessionStorage.removeItem(_LAN_TOKEN_STORAGE_KEY); } catch (_) { /* storage blocked */ }
     try { localStorage.removeItem(_LAN_TOKEN_STORAGE_KEY); } catch (_) { /* storage blocked */ }
@@ -914,6 +915,7 @@ function go(page) {
     if (typeof loadPreproxyStatus === "function") loadPreproxyStatus();
   }
   if (page === "settings") { loadSettings(); if (typeof window.loadTeamSync === "function") window.loadTeamSync(); }
+  if (page === "user-settings" && typeof window.loadUserAccount === "function") window.loadUserAccount();
   if (page === "extensions") { renderExtensions(); loadExtensions(); }
   if (page === "vault" && typeof window.loadVault === "function") { window.loadVault(); }
   if (page === "schedules") { renderSchedules(); loadSchedules(); }

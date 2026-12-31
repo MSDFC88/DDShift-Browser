@@ -22,6 +22,7 @@ from .system_settings import router as system_settings_router
 from .table_import import router as table_import_router
 from .team_sync import router as team_sync_router
 from .translate import router as translate_router
+from .user_account import router as user_account_router
 from .vault import router as vault_router
 
 ALL_ROUTERS = (
@@ -46,6 +47,7 @@ ALL_ROUTERS = (
     backup_sync_router,
     memory_pool_router,
     translate_router,
+    user_account_router,
 )
 
 __all__ = [
@@ -70,5 +72,6 @@ __all__ = [
     "table_import_router",
     "team_sync_router",
     "translate_router",
+    "user_account_router",
     "vault_router",
 ]
