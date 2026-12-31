@@ -561,7 +561,9 @@ async def auth_middleware(request: Request, call_next):
     # endpoints (and /api/v1/license itself) remain reachable.
     if path.startswith("/api/v1") and _license_gate_active():
         _lic_path = path.rstrip("/")
-        if not (_lic_path in ("/api/v1/license", "/api/v1/license/activate") or _lic_path.startswith("/api/v1/license/")):
+        # /api/v1/health 是启动器探测本地服务用的（只返回版本和 HMAC 证明），必须放行，
+        # 否则未激活时启动器永远认为服务没起来，连激活窗口都打不开。
+        if not (_lic_path in ("/api/v1/health", "/api/v1/license", "/api/v1/license/activate") or _lic_path.startswith("/api/v1/license/")):
             from . import licensing as _licensing
 
             if not _licensing.current().get("valid"):

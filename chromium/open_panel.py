@@ -803,6 +803,10 @@ def resolve_panel_port(data: Path) -> int:
                 break
 
     for cand in candidates:
+        # A free port has no service behind it; skip the HTTP probe because on Windows
+        # a probe against a closed port can stall for the whole timeout (33 ports ≈ 33s).
+        if _port_is_free(cand):
+            continue
         if service_matches(cand, data):
             return cand
     for cand in candidates:
@@ -852,11 +856,11 @@ def main() -> int:
                 pass
         display_msg = f"{message}\n\nLog: {err_log_path}" if err_log_path else message
         if args.show_errors and sys.platform == "darwin":
-            alert = 'on run argv\n display alert "DDShift" message (item 1 of argv) as critical\nend run'
+            alert = 'on run argv\n display alert "DD Shift" message (item 1 of argv) as critical\nend run'
             subprocess.run(["/usr/bin/osascript", "-e", alert, display_msg], check=False)
         elif args.show_errors and sys.platform == "win32":
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, display_msg, "DDShift", 0x00000010)
+            ctypes.windll.user32.MessageBoxW(None, display_msg, "DD Shift", 0x00000010)
         return 1
 
 

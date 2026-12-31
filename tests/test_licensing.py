@@ -103,6 +103,10 @@ def test_license_api_and_gate(keypair, client, monkeypatch):
     state = client.get("/api/v1/license").raise_for_status().json()["data"]
     assert state["valid"] is False and state["machine_id"] == MACHINE
 
+    # 启动器靠 /api/v1/health 判断本地服务是否起来，未激活时也必须能访问
+    health = client.get("/api/v1/health")
+    assert health.status_code == 200
+
     blocked = client.get("/api/v1/proxies")
     assert blocked.status_code == 403
     assert blocked.json()["error"]["code"] == "LICENSE_REQUIRED"

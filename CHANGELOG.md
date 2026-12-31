@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027.1.0102 — 2027-01-01
+
+### Startup Fix
+
+- **Unlicensed Startup**: `/api/v1/health` is now reachable without an activation code, so the launcher detects the local service and shows the activation dialog instead of reporting that the service did not start.
+- **Faster Startup**: Port discovery no longer sends an HTTP probe to every free candidate port, cutting about 30 seconds from launch on Windows.
+- **Dialog Caption**: The startup error dialog caption is now "DD Shift".
+
 ## 2027.1.0101 — 2027-01-01
 
 ### DD Shift Rebrand, Own Offline Licensing, Tray Residency, Batch Proxy Delete & Table Import Default Protocol
