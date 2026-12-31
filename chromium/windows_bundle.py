@@ -65,7 +65,7 @@ EXCLUDED_SUFFIXES = {".pdb", ".dylib", ".lib", ".exp", ".obj", ".pyc", ".pyo", "
 EXCLUDED_DIRS = {"obj", "gen", "__pycache__", "out", "dist", "data", ".git", "test_data", "patches"}
 
 CONTROL_DIRS = ("ddshift", "platforms", "chromium", "web", "skills")
-CONTROL_FILES = ("run.py", "requirements.txt", "LICENSE", "README.md", "NOTICE", "TRADEMARK.md")
+CONTROL_FILES = ("run.py", "requirements.txt", "LICENSE", "README.md", "NOTICE", "TRADEMARK.md", "CHANGELOG.md")
 
 BUNDLE_NAME = "DDShift-{version}-Windows-x64"
 LAUNCHER_NAME = "DD Shift.exe"

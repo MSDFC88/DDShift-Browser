@@ -1,14 +1,14 @@
 /* Settings page — refined "premium" layer.
    Scoped to #page-settings so other pages are untouched. Loaded after tokens/layout/modals/agent. */
 
-#page-settings {
+#page-settings, #page-user-settings, #page-license, #page-about {
   --st-radius: 14px;
   --st-hair: color-mix(in srgb, var(--border) 55%, transparent);
   --st-fill: color-mix(in srgb, var(--text) 4%, var(--panel));
   --st-fill-hover: color-mix(in srgb, var(--text) 6%, var(--panel));
   --st-card-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 14px 34px -22px rgb(15 23 42 / 22%);
 }
-:root[data-mode="dark"] #page-settings {
+:root[data-mode="dark"] :is(#page-settings, #page-user-settings, #page-license, #page-about) {
   --st-hair: color-mix(in srgb, var(--border) 70%, transparent);
   --st-fill: color-mix(in srgb, #fff 4%, var(--panel));
   --st-fill-hover: color-mix(in srgb, #fff 7%, var(--panel));
@@ -404,6 +404,81 @@
   line-height: 1.9; color: var(--text); box-shadow: 0 0 0 1px var(--border, #e2e8f0);
 }
 #page-user-settings .ua-rec-list { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 13px; letter-spacing: .3px; word-spacing: 6px; }
+
+/* ---------------- 用户设置 / 授权 / 关于：单列铺满整宽 ---------------- */
+:is(#page-user-settings, #page-license, #page-about) .settings-grid {
+  box-sizing: border-box; width: 100%; max-width: none; grid-template-columns: minmax(0, 1fr); gap: 14px;
+}
+:is(#page-user-settings, #page-license, #page-about) .settings-grid > .panel {
+  border-radius: var(--st-radius); border-color: var(--border-soft); box-shadow: var(--st-card-shadow);
+}
+:is(#page-user-settings, #page-license, #page-about) .settings-grid > .panel > .panel-body { padding: 18px 20px 20px; }
+#page-user-settings .settings-grid > .panel > .panel-body { gap: 10px; }
+#page-user-settings .ua-row + .ua-row { margin-top: 0; }
+
+/* ---------------- 授权页 ---------------- */
+#page-license .lic-body { display: flex; flex-direction: column; gap: 12px; }
+#page-license .lic-state { font-size: 13px; font-weight: 600; color: #b91c1c; }
+#page-license .lic-state.ok { color: var(--ok, #15803d); }
+#page-license .lic-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#page-license .lic-label { font-size: 13.5px; font-weight: 700; color: var(--text); }
+#page-license .lic-row .input { flex: 1; min-width: 200px; max-width: 340px; height: 34px; }
+#page-license .lic-copy { border-radius: 999px; padding: 0 16px; }
+#page-license .lic-mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+#page-license textarea.lic-mono { width: 100%; box-sizing: border-box; min-height: 84px; border-radius: 10px; resize: vertical; }
+#page-license .lic-note { font-size: 12.5px; color: var(--muted); }
+#page-license .lic-msg { font-size: 12.5px; color: var(--muted); }
+#page-license .lic-msg[hidden] { display: none; }
+#page-license .lic-msg.err { color: #b91c1c; }
+#page-license .lic-msg.ok { color: var(--ok, #15803d); }
+#page-license .lic-actions { display: flex; }
+
+/* ---------------- 关于 DD Shift 页 ---------------- */
+#page-about .ab-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; }
+#page-about .ab-logo {
+  width: 40px; height: 40px; border-radius: 10px; background: #1f2937; color: #fff; flex: none;
+  display: flex; align-items: center; justify-content: center; font: 700 13px/1 system-ui, sans-serif;
+}
+#page-about .ab-name { font-size: 19px; font-weight: 600; color: var(--text); }
+#page-about .ab-st { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-top: 1px solid var(--border-soft); }
+#page-about .ab-ic {
+  width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border); box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex: none;
+}
+#page-about .ab-ic.spin { border-color: #e4e1d6; border-top-color: var(--accent, #d97706); animation: abspin 1s linear infinite; }
+#page-about .ab-ic.ok { border-color: var(--ok, #2f7d4a); color: var(--ok, #2f7d4a); }
+#page-about .ab-ic.warn { border-color: var(--warn, #b9552f); color: var(--warn, #b9552f); }
+#page-about .ab-ic.acc { border-color: var(--accent, #d97706); color: var(--accent, #d97706); }
+@keyframes abspin { to { transform: rotate(360deg); } }
+#page-about .ab-st-txt { flex: 1; min-width: 0; }
+#page-about .ab-l1 { font-size: 14px; color: var(--text); }
+#page-about .ab-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+#page-about .ab-sep { border-left: 1px solid var(--border-soft); height: 34px; flex: none; }
+#page-about .ab-go {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 0 16px; height: 32px;
+  font-size: 13px; color: var(--text); cursor: pointer; white-space: nowrap; flex: none;
+}
+#page-about .ab-go:hover { background: var(--panel-2); }
+#page-about .ab-go:disabled { opacity: .55; cursor: not-allowed; }
+#page-about .ab-go[hidden], #page-about .ab-sep[hidden], #page-about #abMain[hidden], #page-about #abView[hidden] { display: none; }
+#page-about .ab-r {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 14px 20px; border: 0; border-top: 1px solid var(--border-soft); background: transparent;
+  font: inherit; font-size: 14px; color: var(--text); cursor: pointer; text-align: left;
+}
+#page-about .ab-r:hover { background: var(--panel-2); }
+#page-about .ab-rv { color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 8px; }
+#page-about .ab-rv b { font-weight: 400; }
+#page-about .ab-vh {
+  display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border-soft);
+  font-size: 14px; font-weight: 600; color: var(--text);
+}
+#page-about .ab-back {
+  width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--text);
+  font-size: 20px; line-height: 1; cursor: pointer; flex: none;
+}
+#page-about .ab-back:hover { background: var(--panel-2); }
+#page-about .ab-v { padding: 14px 20px; font-size: 13px; line-height: 1.75; color: var(--text); white-space: pre-wrap; max-height: 60vh; overflow: auto; }
 
 /* ---------------- 软件密码锁定层 ---------------- */
 .lock-screen {

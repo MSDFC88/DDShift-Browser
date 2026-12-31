@@ -120,7 +120,7 @@
     }
     if (EXT_PAGE_TO_MODE.has(page)) {
       applyWsModeDom(EXT_PAGE_TO_MODE.get(page));
-    } else if (["windows", "trash", "proxies", "vault", "extensions", "schedules", "logs", "settings", "user-settings"].includes(page)) {
+    } else if (["windows", "trash", "proxies", "vault", "extensions", "schedules", "logs", "settings", "user-settings", "license", "about"].includes(page)) {
       applyWsModeDom("base");
     }
   };

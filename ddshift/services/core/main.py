@@ -726,6 +726,37 @@ def install_system_update():
         raise HTTPException(502, detail={"code": "UPDATE_INSTALL_FAILED", "message": str(exc)}) from exc
 
 
+def _current_version_notes() -> list[str]:
+    """CHANGELOG lines of the running version (shown in 关于 DD Shift → 本次更新了什么)."""
+    try:
+        text = (config.ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    lines = text.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if line.startswith(f"## {__version__}"):
+            start = i + 1
+            break
+    if start is None:
+        return []
+    out: list[str] = []
+    for line in lines[start:]:
+        if line.startswith("## "):
+            break
+        s = line.strip()
+        if not s:
+            continue
+        s = s.lstrip("#").strip().replace("**", "").replace("`", "")
+        out.append(s)
+    return out
+
+
+@app.get("/api/v1/about")
+def get_about():
+    return {"data": {"version": __version__, "notes": _current_version_notes()}}
+
+
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,27 @@
+    <!-- ============ 授权 ============ -->
+    <section class="page" id="page-license" data-page="license">
+      <header class="page-head">
+        <div class="page-title">
+          <h1>授权</h1>
+          <p>软件授权与激活码</p>
+        </div>
+      </header>
+      <div class="scroll" id="licenseScroll">
+        <div class="settings-grid">
+          <div class="panel">
+            <div class="panel-body lic-body">
+              <div class="lic-state" id="licState">未授权</div>
+              <div class="lic-row">
+                <strong class="lic-label">机器码：</strong>
+                <input class="input lic-mono" id="licMachine" readonly value="">
+                <button type="button" class="btn lic-copy" id="licCopyMachine">复制</button>
+              </div>
+              <div class="lic-note">续费：把机器码发给提供者，拿到新的激活码，粘贴到下面。</div>
+              <textarea class="input lic-mono" id="licCode" rows="3" placeholder="粘贴新的激活码" spellcheck="false"></textarea>
+              <div class="lic-msg" id="licMsg" hidden></div>
+              <div class="lic-actions"><button type="button" class="btn primary" id="licActivate">更新激活码</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>

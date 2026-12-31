@@ -1,5 +1,15 @@
 # Changelog
 
+## 2027.1.0104 — 2027-01-01
+
+### Full-Width User Settings, License Page and About Page
+
+- **User Settings Full Width**: 用户设置 is now a single full-width card (the same card style as 设置), instead of sitting in one half of a two-column grid. The duplicate inner 「用户设置」 heading is removed.
+- **License Page**: 授权 is now its own full-width page (no more popup): license status line, machine code with 复制, 续费 hint, activation code box and 更新激活码 / 激活 button. Opening the app without a valid license lands on this page.
+- **About DD Shift Page**: 关于 DD Shift is now its own full-width page like DD Studio: brand header, live update status (checks on open, 再查一次, 下载并更新, progress while downloading), 本次更新了什么 (this version's changelog), 使用说明 (opens the help page) and 授权 (opens the license page).
+- **User Settings Buttons Fix**: `qrlib.js` and `user-account.js` were missing from the panel's script allowlist and returned 404, so buttons on 用户设置 did nothing; both are served again.
+- **About API**: new `/api/v1/about` returns the running version and its changelog notes; `CHANGELOG.md` is now included in the Windows bundle.
+
 ## 2027.1.0103 — 2027-01-01
 
 ### Sidebar Aligned With DD Studio, User Settings Page, App Password & 2FA, Settings Error Fix

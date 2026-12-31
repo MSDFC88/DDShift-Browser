@@ -179,6 +179,7 @@ JS_FILES = frozenset({
     "social-suite", "agent-state", "agent-monitor", "agent-history", "agent-provider-hub", "agent-cards", "agent",
     "agent-local-skills", "live-view", "workspaces",
     "i18n-patterns", "appearance-usage",
+    "qrlib", "user-account",
 })
 
 

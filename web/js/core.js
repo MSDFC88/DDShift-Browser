@@ -899,7 +899,7 @@ function go(page) {
   const fromDrawer = mobileNav.open;
   if (fromDrawer) mobileNav.close();
   state.page = page;
-  const pageTitles = { windows: "浏览器窗口", trash: "回收站", proxies: "代理 IP", vault: "密码保险箱", extensions: "扩展中心", schedules: "定时任务", logs: "操作日志", settings: "设置", help: "使用帮助" };
+  const pageTitles = { windows: "浏览器窗口", trash: "回收站", proxies: "代理 IP", vault: "密码保险箱", extensions: "扩展中心", schedules: "定时任务", logs: "操作日志", settings: "设置", help: "使用帮助", license: "授权", about: "关于 DD Shift" };
   document.title = "DD Shift";
   document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.dataset.page === page));
   document.querySelectorAll(".nav-item").forEach((n) => {
@@ -916,6 +916,8 @@ function go(page) {
   }
   if (page === "settings") { loadSettings(); if (typeof window.loadTeamSync === "function") window.loadTeamSync(); }
   if (page === "user-settings" && typeof window.loadUserAccount === "function") window.loadUserAccount();
+  if (page === "license" && typeof window.loadLicensePage === "function") window.loadLicensePage();
+  if (page === "about" && typeof window.loadAboutPage === "function") window.loadAboutPage();
   if (page === "extensions") { renderExtensions(); loadExtensions(); }
   if (page === "vault" && typeof window.loadVault === "function") { window.loadVault(); }
   if (page === "schedules") { renderSchedules(); loadSchedules(); }
