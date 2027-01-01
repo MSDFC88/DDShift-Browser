@@ -7,8 +7,11 @@ from html import unescape as html_unescape
 import hmac
 import json
 import os
+from pathlib import Path
 import re
+import shutil
 import sqlite3
+import subprocess
 import sys
 import time
 from typing import Any
@@ -658,6 +661,79 @@ def get_settings(request: Request):
     )
     return {"data": data}
 
+
+
+class DataDirTarget(BaseModel):
+    target: str = Field(min_length=1, max_length=4096)
+
+
+def _data_dir_pointer() -> Path:
+    return config.ROOT / "data-location.txt"
+
+
+@router.post("/api/v1/settings/data-dir/pick")
+def pick_data_dir():
+    """Show the native folder picker on the desktop and return the chosen path."""
+    if sys.platform != "win32":
+        raise HTTPException(400, detail={"code": "UNSUPPORTED", "message": "仅 Windows 支持更改数据目录"})
+    script = (
+        "Add-Type -AssemblyName System.Windows.Forms;"
+        "$d = New-Object System.Windows.Forms.FolderBrowserDialog;"
+        "$d.Description = '选择新的数据目录';"
+        "$d.ShowNewFolderButton = $true;"
+        "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.SelectedPath) }"
+    )
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command", script],
+            capture_output=True, text=True, timeout=900, check=False,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(500, detail={"code": "PICK_FAILED", "message": f"无法打开文件夹选择框：{exc}"}) from exc
+    chosen = proc.stdout.strip()
+    return {"data": {"path": chosen or None}}
+
+
+@router.post("/api/v1/settings/data-dir/move")
+def move_data_dir(payload: DataDirTarget):
+    """Copy the data directory to a new location and point the launcher at it."""
+    from ddshift.services.core import main as core_main
+
+    raw = payload.target.strip().strip('"')
+    if not raw:
+        raise HTTPException(400, detail={"code": "INVALID_TARGET", "message": "请选择新的数据目录"})
+    current = config.DATA_DIR.resolve()
+    target = Path(raw).expanduser()
+    if not target.is_absolute():
+        raise HTTPException(400, detail={"code": "INVALID_TARGET", "message": "请使用完整的绝对路径"})
+    target = target.resolve()
+    if target == current:
+        raise HTTPException(400, detail={"code": "SAME_TARGET", "message": "新目录和当前数据目录相同"})
+    if current in target.parents or target in current.parents:
+        raise HTTPException(400, detail={"code": "NESTED_TARGET", "message": "新目录不能和当前数据目录互相包含"})
+    try:
+        try:
+            launcher.stop_all_active(actor="data-dir-move")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            with db.session() as conn:
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except Exception:  # noqa: BLE001
+            pass
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(
+            current, target, dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("daemon.pid", "*.lock", "manager-port", "manager-version"),
+        )
+        if (current / "ddshift.db").is_file() and not (target / "ddshift.db").is_file():
+            raise OSError("数据库没有复制成功")
+        _data_dir_pointer().write_text(str(target), encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(500, detail={"code": "MOVE_FAILED", "message": f"迁移数据失败：{exc}"}) from exc
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        core_main.request_daemon_shutdown(delay_sec=0.6)
+    return {"data": {"data_dir": str(target), "restart_required": True}}
 
 def _sync_background_resident_flag(enabled: bool) -> None:
     try:

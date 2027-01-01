@@ -6266,6 +6266,7 @@
     "，手动填端口时也": ", and when specifying a port manually, ",
     "，请选择同一主版本或更高版本。测试旧内核时请新建环境。": ", vui lòng chọn cùng phiên bản chính hoặc cao hơn. Khi thử nghiệm nhân cũ, hãy tạo hồ sơ mới.",
     "米色": "Kem",
+    "更改位置": "Đổi vị trí",
     "切换控制面板的浅色、深色或米色基础外观": "Chuyển giao diện nền sáng, tối hoặc kem cho bảng điều khiển"
   },
   "tpl": [

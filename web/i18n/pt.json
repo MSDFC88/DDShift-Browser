@@ -6266,6 +6266,7 @@
     "，手动填端口时也": ", and when specifying a port manually, ",
     "，请选择同一主版本或更高版本。测试旧内核时请新建环境。": ", selecione a mesma versão principal ou mais recente. Crie um novo perfil para testar núcleos antigos.",
     "米色": "Creme",
+    "更改位置": "Alterar localização",
     "切换控制面板的浅色、深色或米色基础外观": "Alternar entre tema claro, escuro e creme do painel"
   },
   "tpl": [

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2027.1.0106 — 2027-01-01
+
+### New DS Icon in the Kernel, Change Data Directory Location
+
+- **DS Icon in the Kernel**: the browser kernel `chrome.dll` icon (window / taskbar / document icons) and the web logo and favicon PNGs (`logo.png`, `logo-browser.png`, `logo-panel.png`, `favicon-16.png`, `favicon-32.png`, `apple-touch-icon.png`) are now the blue DS icon as well.
+- **Change Data Directory**: 设置 → 数据与备份 → 数据目录 now has a 更改位置 button — pick a new folder, all data is copied there, DD Shift exits, and the next launch uses the new location. The chosen location is remembered in `data-location.txt` next to `DD Shift.exe`.
+
 ## 2027.1.0105 — 2027-01-01
 
 ### Cream Skin, New DS Icon, Smaller Default Window

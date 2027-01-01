@@ -6266,6 +6266,7 @@
     "，手动填端口时也": ", and when specifying a port manually, ",
     "，请选择同一主版本或更高版本。测试旧内核时请新建环境。": ", aynı ana sürümü veya daha yenisini seçin. Eski çekirdekleri test etmek için yeni bir profil oluşturun.",
     "米色": "Krem",
+    "更改位置": "Konumu değiştir",
     "切换控制面板的浅色、深色或米色基础外观": "Panelin açık, koyu veya krem görünümü arasında geçiş yapın"
   },
   "tpl": [

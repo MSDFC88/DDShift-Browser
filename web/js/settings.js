@@ -780,6 +780,32 @@ $("saveSettings").onclick = async () => {
   finally { btn.disabled = false; }
 };
 
+/* ---------------- 数据目录位置 ---------------- */
+$("dataDirMoveBtn").onclick = async () => {
+  const btn = $("dataDirMoveBtn");
+  btn.disabled = true;
+  try {
+    const picked = await api("/settings/data-dir/pick", { method: "POST" });
+    const target = picked?.path;
+    if (!target) return;
+    const ok = await askConfirm({
+      title: "更改数据目录",
+      text: `把所有数据搬到 <span class="mono" dir="ltr">${esc(target)}</span> ？<br>搬完后 DD Shift 会自动退出，重新打开桌面上的 DD Shift 就使用新位置。`,
+      okText: "开始搬移",
+    });
+    if (!ok) return;
+    btn.textContent = "搬移中…";
+    await api("/settings/data-dir/move", { method: "POST", body: JSON.stringify({ target }) });
+    $("dataDir").textContent = target;
+    toast("数据已搬到新位置，请重新打开 DD Shift");
+  } catch (err) {
+    toast(err.message || "更改数据目录失败", true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "更改位置";
+  }
+};
+
 /* ---------------- 备份 / 恢复 ---------------- */
 $("backupBtn").onclick = async () => {
   const includeProfiles = $("backupProfiles").checked;

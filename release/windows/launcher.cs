@@ -103,12 +103,27 @@ static class Launcher
             Environment.SetEnvironmentVariable("DDSHIFT_CHROMIUM_BINARY", chromium);
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DDSHIFT_DATA_DIR")))
         {
-            // Upgrading from the old "DDShift" install folder: reuse its data so windows/proxies/license carry over.
-            string dataDir = Path.Combine(root, "data");
-            if (!File.Exists(Path.Combine(dataDir, "ddshift.db")))
+            // A custom data location chosen in 设置 → 数据与备份 wins over the defaults.
+            string dataDir = null;
+            try
             {
-                string legacy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DDShift", "data");
-                if (File.Exists(Path.Combine(legacy, "ddshift.db"))) dataDir = legacy;
+                string pointer = Path.Combine(root, "data-location.txt");
+                if (File.Exists(pointer))
+                {
+                    string custom = File.ReadAllText(pointer).Trim();
+                    if (custom.Length > 0 && Directory.Exists(custom)) dataDir = custom;
+                }
+            }
+            catch { }
+            if (dataDir == null)
+            {
+                // Upgrading from the old "DDShift" install folder: reuse its data so windows/proxies/license carry over.
+                dataDir = Path.Combine(root, "data");
+                if (!File.Exists(Path.Combine(dataDir, "ddshift.db")))
+                {
+                    string legacy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DDShift", "data");
+                    if (File.Exists(Path.Combine(legacy, "ddshift.db"))) dataDir = legacy;
+                }
             }
             Environment.SetEnvironmentVariable("DDSHIFT_DATA_DIR", dataDir);
         }
