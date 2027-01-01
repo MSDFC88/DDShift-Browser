@@ -687,6 +687,7 @@ def pick_data_dir():
         proc = subprocess.run(
             ["powershell", "-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command", script],
             capture_output=True, text=True, timeout=900, check=False,
+            creationflags=0x08000000,  # CREATE_NO_WINDOW：守护进程没控制台，不带这个会闪黑框
         )
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(500, detail={"code": "PICK_FAILED", "message": f"无法打开文件夹选择框：{exc}"}) from exc

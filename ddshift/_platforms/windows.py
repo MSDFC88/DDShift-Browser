@@ -28,6 +28,9 @@ from pathlib import Path
 from .base import PlatformAdapter
 
 # --- Win32 constants -------------------------------------------------------
+# 守护进程跑在 pythonw（没有控制台），启动 taskkill / powershell 这类命令行程序时不带这个标志，
+# Windows 会给它新开一个控制台窗口，屏幕上就会闪一下黑框。
+_CREATE_NO_WINDOW = 0x08000000
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 PROCESS_TERMINATE = 0x0001
 STILL_ACTIVE = 259
@@ -375,6 +378,7 @@ def _powershell_command_line(pid: int) -> str | None:
             errors="replace",
             timeout=8,
             check=False,
+            creationflags=_CREATE_NO_WINDOW,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -573,6 +577,7 @@ class WindowsPlatform(PlatformAdapter):
                 stderr=subprocess.DEVNULL,
                 timeout=8,
                 check=False,
+                creationflags=_CREATE_NO_WINDOW,
             )
             if res.returncode == 0:
                 return

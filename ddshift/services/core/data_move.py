@@ -22,6 +22,8 @@ IGNORE_PATTERNS = ("daemon.pid", "*.lock", "manager-port", "manager-version", "l
 COPY_ATTEMPTS = 30
 COPY_DELAY = 1.0
 _WIN_FLAGS = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+# taskkill / powershell 单独用 CREATE_NO_WINDOW：DETACHED_PROCESS 和 CREATE_NO_WINDOW 不能同时给，否则还是会闪黑框
+_CREATE_NO_WINDOW = 0x08000000
 # 后台搬移进程的 pid：守护进程退出时会清理安装目录下的残留进程，要放过它
 _PROTECTED_PIDS: set[int] = set()
 
@@ -113,7 +115,8 @@ def wait_for_exit(pid: int, timeout: float) -> None:
         return
     try:
         if sys.platform == "win32":
-            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, check=False)
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, check=False,
+                           creationflags=_CREATE_NO_WINDOW)
         else:
             os.kill(pid, 9)
     except OSError:
@@ -134,7 +137,8 @@ def kill_locked_app_processes(src: Path, log=None) -> None:
     )
     try:
         subprocess.run(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
-                       env=env, capture_output=True, timeout=60, check=False)
+                       env=env, capture_output=True, timeout=60, check=False,
+                       creationflags=_CREATE_NO_WINDOW)
     except Exception as exc:  # noqa: BLE001
         if log is not None:
             log(f"kill chrome failed: {exc}")

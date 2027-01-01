@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.0114 — 2027-01-02
+
+### No Black Console Window When Quitting
+
+- The background service runs without a console, so every `taskkill` / `powershell` helper it starts (quitting DD Shift, closing a browser window, moving the data directory, picking a folder) used to get a fresh console window that flashed on screen as a black box. Those helpers now start with `CREATE_NO_WINDOW`, so no black box appears.
+
 ## 2027.1.0113 — 2027-01-02
 
 ### Password Vault Select All and Batch Delete
