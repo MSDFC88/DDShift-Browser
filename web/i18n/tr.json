@@ -6264,7 +6264,9 @@
     "，多账号高频并发易关联风控": ", yüksek sıklıklı çoklu hesap eşzamanlılığı ilişkilendirme riski taşır",
     "，当前支持 1 至": ", şu anda 1 ila",
     "，手动填端口时也": ", and when specifying a port manually, ",
-    "，请选择同一主版本或更高版本。测试旧内核时请新建环境。": ", aynı ana sürümü veya daha yenisini seçin. Eski çekirdekleri test etmek için yeni bir profil oluşturun."
+    "，请选择同一主版本或更高版本。测试旧内核时请新建环境。": ", aynı ana sürümü veya daha yenisini seçin. Eski çekirdekleri test etmek için yeni bir profil oluşturun.",
+    "米色": "Krem",
+    "切换控制面板的浅色、深色或米色基础外观": "Panelin açık, koyu veya krem görünümü arasında geçiş yapın"
   },
   "tpl": [
     [

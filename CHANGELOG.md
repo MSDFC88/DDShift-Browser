@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027.1.0105 — 2027-01-01
+
+### Cream Skin, New DS Icon, Smaller Default Window
+
+- **Cream Skin**: 设置 → 外观与语言 → 外观模式 now has a third option 米色 alongside 浅色 / 深色 — warm off-white background, beige sidebar, white cards, charcoal selected and primary buttons, serif page titles, the same concise skin as DD Studio. The default accent in 米色 is warm orange; picking another accent color still applies on top.
+- **New Icon**: the DD logo is replaced by the blue rounded-square DS icon in the control panel and the browser start page (logo / favicon / browser icon), and the Windows icon (`ddshift.ico`) is regenerated from the same design.
+- **Default Panel Window Size**: the control panel window now opens at 1280×860, the same default size as DD Studio (was 1680×980). A saved window position still at the old default size is moved to the new size once; a size you resized yourself is kept.
+
 ## 2027.1.0104 — 2027-01-01
 
 ### Full-Width User Settings, License Page and About Page

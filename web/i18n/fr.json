@@ -6264,7 +6264,9 @@
     "，多账号高频并发易关联风控": "\", les opérations simultanées fréquentes sur plusieurs comptes risquent un signalement pour corrélation",
     "，当前支持 1 至": "\", prend actuellement en charge de 1 à",
     "，手动填端口时也": ", and when specifying a port manually, ",
-    "，请选择同一主版本或更高版本。测试旧内核时请新建环境。": "\", sélectionnez la même version majeure ou une version plus récente. Créez un nouveau profil pour tester d'anciens noyaux."
+    "，请选择同一主版本或更高版本。测试旧内核时请新建环境。": "\", sélectionnez la même version majeure ou une version plus récente. Créez un nouveau profil pour tester d'anciens noyaux.",
+    "米色": "Crème",
+    "切换控制面板的浅色、深色或米色基础外观": "Basculer entre les thèmes clair, sombre et crème du panneau"
   },
   "tpl": [
     [

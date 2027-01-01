@@ -65,6 +65,35 @@
   --page-gutter: clamp(20px, 2.2vw, 34px);
 }
 
+/* 米色皮肤（和 DD Studio 的简洁皮肤一致）：米色底、白卡片、深炭选中、暖橙高亮。
+   放在 data-accent 规则前面，选了别的强调色时由后面的 data-accent 规则覆盖。 */
+:root[data-mode="cream"] {
+  color-scheme: light;
+  --bg: #FAF9F5;
+  --panel: #ffffff;
+  --panel-2: #F5F3EC;
+  --raised: #F0EEE6;
+  --border: #E4E1D6;
+  --border-soft: #ECE9DF;
+  --text: #2B2A28;
+  --muted: #5c5a53;
+  --dim: #8A877D;
+  --accent: #C96442;
+  --accent-border: #E9C9BD;
+  --accent-hover: #F3E1D8;
+  --accent-strong: #A84E30;
+  --accent-soft: #FBEFEA;
+  --nav-accent: #2B2A28;
+  --nav-accent-fg: #2B2A28;
+  --nav-accent-soft: #E8E5DA;
+  --ok: #4B7F63;
+  --err: #B4552F;
+  --warn: #B45309;
+  --shadow-sm: none;
+  --shadow-md: 0 6px 16px rgb(43 42 40 / 8%);
+  --shadow-lg: 0 24px 64px rgb(43 42 40 / 16%);
+}
+
 /* Color Mode (Light / Dark) + Accent + UI Font */
 :root[data-accent="blue"] {
   --accent: #2563eb;
@@ -187,6 +216,51 @@
 :root[data-mode="dark"] .btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 :root[data-mode="dark"] .btn.ghost { background: transparent; border-color: transparent; }
 :root[data-mode="dark"] .btn.ghost:hover { background: rgb(255 255 255 / 6%); }
+
+/* 米色皮肤：侧栏、导航、面板、按钮、输入框跟着变（没列到的沿用上面米色变量） */
+:root[data-mode="cream"] .side { background: #F0EEE6; border-right-color: #E4E1D6; }
+:root[data-mode="cream"] .brand-name { color: #2B2A28; font-family: Georgia, "SimSun", serif; font-weight: 600; }
+:root[data-mode="cream"] .brand-ver { color: #8A877D; background: #E8E5DA; border-color: #E4E1D6; }
+:root[data-mode="cream"] .side-cmd-btn { background: #ffffff; border-color: #E4E1D6; color: #8A877D; box-shadow: none; }
+:root[data-mode="cream"] .side-cmd-btn:hover { border-color: #CFCBBE; color: #2B2A28; box-shadow: none; }
+:root[data-mode="cream"] .side-cmd-btn .i { color: #8A877D; }
+:root[data-mode="cream"] .side-cmd-btn kbd { background: #F5F3EC; border-color: #E4E1D6; color: #8A877D; }
+:root[data-mode="cream"] .nav-sec-label { color: #8A877D; }
+:root[data-mode="cream"] .nav-rule { background: #E4E1D6; }
+:root[data-mode="cream"] .nav-item { color: #55544f; }
+:root[data-mode="cream"] .nav-item:hover { background: #E8E5DA; color: #2B2A28; }
+:root[data-mode="cream"] .nav-item.active { background: #2B2A28; color: #ffffff; box-shadow: none; }
+:root[data-mode="cream"] .nav-item.active::before { display: none; }
+:root[data-mode="cream"] .nav-item .i { color: #55544f; }
+:root[data-mode="cream"] .nav-item:hover .i { color: #2B2A28; }
+:root[data-mode="cream"] .nav-item.active .i { color: #ffffff; }
+:root[data-mode="cream"] .nav-item .count { color: #8A877D; }
+:root[data-mode="cream"] .nav-item.active .count { background: #ffffff; color: #2B2A28; }
+:root[data-mode="cream"] .side-foot { border-top-color: #E4E1D6; }
+:root[data-mode="cream"] .uchip { background: #EBE8DD; }
+:root[data-mode="cream"] .uchip:hover, :root[data-mode="cream"] .uchip[aria-expanded="true"] { background: #E8E5DA; }
+:root[data-mode="cream"] .engine-card { background: #ffffff; border-color: #E4E1D6; box-shadow: none; }
+:root[data-mode="cream"] .page-title h1 { font-family: Georgia, "SimSun", serif; font-weight: 600; color: #2B2A28; letter-spacing: 0; }
+:root[data-mode="cream"] .panel { border-color: #E4E1D6; box-shadow: none; border-radius: 14px; }
+:root[data-mode="cream"] .panel-count { background: #F0EEE6; color: #55544f; }
+:root[data-mode="cream"] .btn { border-radius: 999px; border-color: #E4E1D6; box-shadow: none; }
+:root[data-mode="cream"] .btn:hover { background: #F5F3EC; border-color: #CFCBBE; }
+:root[data-mode="cream"] .btn.ghost:hover { background: #F0EEE6; }
+:root[data-mode="cream"] .btn.primary { background: #2B2A28; border-color: #2B2A28; color: #ffffff; }
+:root[data-mode="cream"] .btn.primary:hover { background: #3d3b38; border-color: #3d3b38; }
+:root[data-mode="cream"] .head-actions .primary { box-shadow: none; }
+:root[data-mode="cream"] .input, :root[data-mode="cream"] .select, :root[data-mode="cream"] textarea.input { border-color: #E4E1D6; }
+:root[data-mode="cream"] .input:focus, :root[data-mode="cream"] .select:focus, :root[data-mode="cream"] textarea.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(201 100 66 / 14%); }
+:root[data-mode="cream"][data-accent] .btn.primary { background: var(--accent); border-color: var(--accent); }
+:root[data-mode="cream"][data-accent] .btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+:root[data-mode="cream"] #page-settings .btn.primary { background: #2B2A28; border-color: #2B2A28; box-shadow: none; }
+:root[data-mode="cream"] #page-settings .btn.primary:hover { background: #3d3b38; }
+:root[data-mode="cream"][data-accent] #page-settings .btn.primary { background: var(--accent); border-color: var(--accent); }
+:root[data-mode="cream"][data-accent] #page-settings .btn.primary:hover { background: var(--accent-strong); }
+:root[data-mode="cream"] #page-settings .pref-seg,
+:root[data-mode="cream"] #page-settings .cx-seg { background: #F0EEE6; }
+:root[data-mode="cream"] #page-settings .pref-seg button.active,
+:root[data-mode="cream"] #page-settings .cx-seg-btn.active { background: #ffffff; box-shadow: 0 0 0 1px #E4E1D6; }
 
 /* UI Font Presets */
 :root[data-font="ddstudio"] body,

@@ -215,6 +215,25 @@ def _read_panel_ui_mode(data: Path) -> str:
     return "light"
 
 
+# 控制面板窗口默认尺寸，与 DD Studio 的默认窗口（1280x860）保持一致。
+PANEL_WINDOW_SIZE = (1280, 860)
+_PANEL_WINDOW_OLD_SIZE = (1680, 980)
+
+
+def _resize_default_panel_placement(node) -> None:
+    """旧默认尺寸（1680x980）保存的窗口位置改成新默认尺寸，手动改过的不动。"""
+    if isinstance(node, dict):
+        if all(isinstance(node.get(k), int) for k in ("left", "top", "right", "bottom")):
+            if (node["right"] - node["left"], node["bottom"] - node["top"]) == _PANEL_WINDOW_OLD_SIZE:
+                node["right"] = node["left"] + PANEL_WINDOW_SIZE[0]
+                node["bottom"] = node["top"] + PANEL_WINDOW_SIZE[1]
+        for value in node.values():
+            _resize_default_panel_placement(value)
+    elif isinstance(node, list):
+        for value in node:
+            _resize_default_panel_placement(value)
+
+
 def _ensure_panel_preferences(profile: Path, data: Path | None = None) -> None:
     """Disable Chromium's built-in password manager & sync panel color scheme."""
     try:
@@ -244,6 +263,8 @@ def _ensure_panel_preferences(profile: Path, data: Path | None = None) -> None:
                 theme_section = browser_section.setdefault("theme", {})
                 if isinstance(theme_section, dict):
                     theme_section["color_scheme2"] = 2 if mode == "dark" else 1
+                if "app_window_placement" in browser_section:
+                    _resize_default_panel_placement(browser_section["app_window_placement"])
         tmp_path = default_dir / "Preferences.tmp"
         tmp_path.write_text(json.dumps(prefs, ensure_ascii=False), encoding="utf-8")
         tmp_path.replace(prefs_path)
@@ -483,7 +504,7 @@ def open_manager(port: int, data: Path) -> None:
             args = [str(panel_binary), f"--user-data-dir={profile}", f"--moltskin-panel-port={port}",
                     "--no-first-run", "--no-default-browser-check",
                     "--disable-backgrounding-occluded-windows",
-                    "--window-size=1680,980", f"--app={panel_url}"]
+                    f"--window-size={PANEL_WINDOW_SIZE[0]},{PANEL_WINDOW_SIZE[1]}", f"--app={panel_url}"]
             if sys.platform == "darwin" and not _read_background_resident_flag(data):
                 if native.QUIT_ON_LAST_WINDOW_CLOSE_CAPABILITY in panel_caps:
                     args.append(_kernel_switch(native.QUIT_ON_LAST_WINDOW_CLOSE_CAPABILITY))

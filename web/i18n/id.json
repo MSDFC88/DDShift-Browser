@@ -6264,7 +6264,9 @@
     "，多账号高频并发易关联风控": ", konkurensi multi-akun frekuensi tinggi berisiko memicu deteksi keterkaitan",
     "，当前支持 1 至": ", saat ini mendukung 1 hingga",
     "，手动填端口时也": ", and when specifying a port manually, ",
-    "，请选择同一主版本或更高版本。测试旧内核时请新建环境。": ", pilih versi utama yang sama atau lebih baru. Buat profil baru untuk menguji kernel lama."
+    "，请选择同一主版本或更高版本。测试旧内核时请新建环境。": ", pilih versi utama yang sama atau lebih baru. Buat profil baru untuk menguji kernel lama.",
+    "米色": "Krem",
+    "切换控制面板的浅色、深色或米色基础外观": "Beralih antara tampilan panel terang, gelap, atau krem"
   },
   "tpl": [
     [

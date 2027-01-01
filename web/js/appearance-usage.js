@@ -19,7 +19,7 @@
   const ACCENT_STORAGE_KEY = "ddshift_ui_accent";
   const FONT_STORAGE_KEY = "ddshift_ui_font";
   const FONTSIZE_STORAGE_KEY = "ddshift_ui_font_size";
-  const MODES = new Set(["light", "dark"]);
+  const MODES = new Set(["light", "dark", "cream"]);
   const ACCENTS = new Set(["pine", "blue", "emerald", "violet", "amber", "rose", "slate"]);
   const FONTS = new Set(["ddstudio", "sans", "system", "serif", "mono"]);
   const FONTSIZES = new Set(["sm", "md", "lg"]);
@@ -58,7 +58,9 @@
     const dockOpen = !!(dock && dock.classList.contains("open"));
     const isLeftSide = document.documentElement.getAttribute("data-win-wco-side") === "left";
     let color;
-    if (isLeftSide) {
+    if (currentMode === "cream") {
+      color = isLeftSide ? "#F0EEE6" : "#FAF9F5";
+    } else if (isLeftSide) {
       color = currentMode === "dark" ? "#121821" : "#f5f7fa";
     } else if (dockOpen) {
       color = currentMode === "dark" ? "#121822" : "#ffffff";
@@ -119,6 +121,8 @@
   function applyAppearance() {
     if (currentMode === "dark") {
       document.documentElement.setAttribute("data-mode", "dark");
+    } else if (currentMode === "cream") {
+      document.documentElement.setAttribute("data-mode", "cream");
     } else {
       document.documentElement.removeAttribute("data-mode");
     }
