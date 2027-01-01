@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.0109 — 2027-01-01
+
+### Data Directory Move Survives App Shutdown
+
+- The daemon-exit cleanup no longer kills the background move helper, so moving the data directory completes and DD Shift reopens on the new location.
+
 ## 2027.1.0108 — 2027-01-01
 
 ### Change Data Directory Works With Running App

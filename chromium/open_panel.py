@@ -643,7 +643,14 @@ def _sweep_bundle_residual_processes() -> None:
         root_prefix = normalized_path(ROOT).rstrip("\\/") + os.sep
         if not exe_norm.startswith(root_prefix):
             return
-        for pid in win.pids_under_directory(ROOT, exclude_pids={os.getpid(), os.getppid()}):
+        exclude = {os.getpid(), os.getppid()}
+        try:
+            from ddshift.services.core import data_move
+
+            exclude |= data_move.protected_pids()
+        except Exception:  # noqa: BLE001
+            pass
+        for pid in win.pids_under_directory(ROOT, exclude_pids=exclude):
             _terminate_pid(pid, timeout_sec=2.0)
         return
     if sys.platform != "darwin":

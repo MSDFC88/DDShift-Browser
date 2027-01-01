@@ -125,3 +125,22 @@ def test_run_helper_failure_keeps_pointer_unset(tmp_path, monkeypatch):
 
     assert code == 1
     assert not pointer.exists()
+
+
+def test_schedule_move_protects_helper_pid(tmp_path, monkeypatch):
+    root = tmp_path / "app"
+    root.mkdir()
+    spawned = {}
+
+    class _FakePopen:
+        def __init__(self, args, **kwargs):
+            self.pid = 42424
+            spawned["args"] = list(args)
+
+    monkeypatch.setattr(data_move.subprocess, "Popen", _FakePopen)
+    monkeypatch.setattr(data_move, "_PROTECTED_PIDS", set())
+    data_move.schedule_move(tmp_path / "old", tmp_path / "new", root, 123)
+
+    assert 42424 in data_move.protected_pids()
+    assert spawned["args"][1].endswith("data_move.py")
+    assert str(tmp_path / "old") in spawned["args"] and str(tmp_path / "new") in spawned["args"]

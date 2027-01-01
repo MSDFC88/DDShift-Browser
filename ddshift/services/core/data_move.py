@@ -22,6 +22,12 @@ IGNORE_PATTERNS = ("daemon.pid", "*.lock", "manager-port", "manager-version", "l
 COPY_ATTEMPTS = 30
 COPY_DELAY = 1.0
 _WIN_FLAGS = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+# 后台搬移进程的 pid：守护进程退出时会清理安装目录下的残留进程，要放过它
+_PROTECTED_PIDS: set[int] = set()
+
+
+def protected_pids() -> set[int]:
+    return set(_PROTECTED_PIDS)
 
 
 def _ignored(name: str) -> bool:
@@ -76,16 +82,21 @@ def _pid_alive(pid: int) -> bool:
     if sys.platform == "win32":
         import ctypes
 
-        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        k32 = ctypes.windll.kernel32
+        k32.OpenProcess.restype = ctypes.c_void_p
+        k32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+        k32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+        k32.CloseHandle.argtypes = [ctypes.c_void_p]
+        handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not handle:
             return False
         try:
             code = ctypes.c_ulong(0)
-            if ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            if k32.GetExitCodeProcess(handle, ctypes.byref(code)):
                 return code.value == 259  # STILL_ACTIVE
             return False
         finally:
-            ctypes.windll.kernel32.CloseHandle(handle)
+            k32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
         return True
@@ -102,7 +113,7 @@ def wait_for_exit(pid: int, timeout: float) -> None:
         return
     try:
         if sys.platform == "win32":
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, check=False)
         else:
             os.kill(pid, 9)
     except OSError:
@@ -192,8 +203,10 @@ def schedule_move(src: Path, target: Path, root: Path, daemon_pid: int) -> None:
     args = [sys.executable, str(Path(__file__).resolve()), str(src), str(target),
             str(Path(root) / "data-location.txt"), str(daemon_pid), str(root),
             str(launcher_exe) if launcher_exe.is_file() else ""]
-    subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     close_fds=True, creationflags=_WIN_FLAGS if sys.platform == "win32" else 0)
+    child = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             close_fds=True, creationflags=_WIN_FLAGS if sys.platform == "win32" else 0)
+    _PROTECTED_PIDS.add(child.pid)
+    return child
 
 
 if __name__ == "__main__":

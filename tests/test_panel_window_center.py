@@ -69,3 +69,26 @@ def test_open_manager_centers_panel_window_on_windows(monkeypatch, tmp_path):
 
     assert "--window-position=640,270" in captured["args"]
     assert "--window-size=1280,860" in captured["args"]
+
+
+def test_daemon_exit_sweep_keeps_move_helper(monkeypatch):
+    import sys
+
+    from ddshift.services.core import data_move
+    import ddshift._platforms.windows as win_mod
+
+    monkeypatch.setattr(data_move, "_PROTECTED_PIDS", {4242})
+    monkeypatch.setattr(open_panel.sys, "platform", "win32")
+    monkeypatch.setattr(open_panel, "ROOT", str(Path(sys.executable).resolve().parent))
+    captured = {}
+
+    class _FakeWin:
+        def pids_under_directory(self, root, exclude_pids=None):
+            captured["exclude"] = set(exclude_pids or ())
+            return []
+
+    monkeypatch.setattr(win_mod, "WindowsPlatform", _FakeWin)
+    open_panel._sweep_bundle_residual_processes()
+
+    assert 4242 in captured["exclude"]
+    assert open_panel.os.getpid() in captured["exclude"]
