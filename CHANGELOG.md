@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.0110 — 2027-01-01
+
+### Profiles Open After Data Directory Move
+
+- After moving the data directory, profile records pointing at the old location are rewritten on startup so environments launch again.
+
 ## 2027.1.0109 — 2027-01-01
 
 ### Data Directory Move Survives App Shutdown

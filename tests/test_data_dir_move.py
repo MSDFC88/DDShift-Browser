@@ -144,3 +144,26 @@ def test_schedule_move_protects_helper_pid(tmp_path, monkeypatch):
     assert 42424 in data_move.protected_pids()
     assert spawned["args"][1].endswith("data_move.py")
     assert str(tmp_path / "old") in spawned["args"] and str(tmp_path / "new") in spawned["args"]
+
+
+def test_migrate_profile_paths_rewrites_old_data_dir(tmp_path, monkeypatch):
+    import sqlite3
+
+    from ddshift.services.core.db import migrations
+
+    profiles = tmp_path / "newdata" / "profiles"
+    profiles.mkdir(parents=True)
+    monkeypatch.setattr(config, "PROFILES_DIR", profiles)
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE profiles (id TEXT PRIMARY KEY, user_data_dir TEXT)")
+    conn.execute("INSERT INTO profiles VALUES (?,?)", ("pf_a", r"C:\Old\data\profiles\pf_a"))
+    conn.execute("INSERT INTO profiles VALUES (?,?)", ("pf_b", str(profiles / "pf_b")))
+    conn.execute("INSERT INTO profiles VALUES (?,?)", ("pf_c", r"D:\custom\pf_c"))
+
+    migrations._migrate_profile_paths(conn)
+
+    rows = dict(conn.execute("SELECT id, user_data_dir FROM profiles"))
+    assert rows["pf_a"] == str(profiles / "pf_a")
+    assert rows["pf_b"] == str(profiles / "pf_b")
+    assert rows["pf_c"] == r"D:\custom\pf_c"

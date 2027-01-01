@@ -7,6 +7,7 @@ import json
 import re
 import sqlite3
 import sys
+from pathlib import Path
 
 from .. import config
 from .connection import session
@@ -666,6 +667,22 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _migrate_widevine_default_off(conn)
 
 
+def _migrate_profile_paths(conn: sqlite3.Connection) -> None:
+    """数据目录换了位置后，把环境记录里的旧绝对路径改成当前数据目录下的路径。"""
+    profiles_dir = Path(config.PROFILES_DIR).resolve()
+    for row in conn.execute("SELECT id, user_data_dir FROM profiles").fetchall():
+        stored = row["user_data_dir"] or ""
+        try:
+            path = Path(stored)
+        except (TypeError, ValueError):
+            continue
+        if path.name != row["id"] or path.parent.name != "profiles":
+            continue
+        expected = profiles_dir / row["id"]
+        if path != expected:
+            conn.execute("UPDATE profiles SET user_data_dir=? WHERE id=?", (str(expected), row["id"]))
+
+
 def _migrate_widevine_default_off(conn: sqlite3.Connection) -> None:
     """One-time upgrade migration: flip legacy persisted ``widevine_cdm_mode='auto'`` to ``'off'``.
 
@@ -753,6 +770,7 @@ def init_db() -> None:
                     conn.execute("BEGIN IMMEDIATE")
                 _repair_profiles(conn)
             _migrate_widevine_default_off(conn)
+            _migrate_profile_paths(conn)
             for key, value in config.DEFAULTS.items():
                 conn.execute(
                     "INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)",
