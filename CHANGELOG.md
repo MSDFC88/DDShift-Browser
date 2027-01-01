@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.0111 — 2027-01-01
+
+### Toolbar Button Tooltip Shows DD Shift
+
+- The browser toolbar button tooltip and accessibility name now read "DD Shift" instead of "Moltskin".
+
 ## 2027.1.0110 — 2027-01-01
 
 ### Profiles Open After Data Directory Move
