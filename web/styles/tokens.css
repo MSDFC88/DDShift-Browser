@@ -1397,6 +1397,7 @@ tr:hover .group-edit-btn, .group-cell:focus-within .group-edit-btn { display: in
 .vault-table.grid tbody td { padding: 10.5px 8px; overflow: hidden; vertical-align: middle; }
 .vault-table.grid :is(th, td):first-child { padding-left: 14px; }
 .vault-table.grid :is(th, td):last-child { padding-right: 14px; }
+.vault-table.grid .col-select { padding-left: 14px; padding-right: 0; }
 .vault-site-cell { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .vault-brand-ico {
   width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center;

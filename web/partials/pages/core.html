@@ -437,10 +437,13 @@
             </select>
             <button class="btn icon" id="vaultRefreshBtn" type="button" title="刷新凭证列表" aria-label="刷新凭证列表"><svg class="i"><use href="#i-refresh"/></svg></button>
             <span class="sub-count" id="vaultCount" style="margin-left:auto;white-space:nowrap"></span>
+            <button class="btn small" id="vaultSelectAllBtn" type="button">全选</button>
+            <button class="btn small danger" id="vaultBatchDeleteBtn" type="button" disabled>批量删除</button>
           </div>
           <div>
             <table class="grid vault-table" aria-label="密码保险箱列表">
               <colgroup>
+                <col style="width:32px">
                 <col style="width:30%">
                 <col style="width:27%">
                 <col>
@@ -448,6 +451,7 @@
               </colgroup>
               <thead>
                 <tr>
+                  <th class="col-select"></th>
                   <th>站点 / 平台</th>
                   <th>账号与密码</th>
                   <th>绑定窗口</th>

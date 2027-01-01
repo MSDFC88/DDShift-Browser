@@ -725,6 +725,8 @@ function openLiveViewport(profileId) {
 /* ---------------- Password Vault Controller ---------------- */
 (() => {
   let vaultItems = [];
+  let vaultFiltered = [];
+  const vaultSelected = new Set();
   let totpTimer = null;
 
   function syncVaultProfileSelects() {
@@ -864,8 +866,23 @@ function openLiveViewport(profileId) {
       ? vaultItems.filter((it) => resolveVaultBrandKey(it) === platPick || String(it.platform || "").toLowerCase() === platPick)
       : vaultItems;
 
+    vaultFiltered = filtered;
+    const visibleIds = new Set(filtered.map((it) => String(it.id)));
+    for (const id of [...vaultSelected]) {
+      if (!visibleIds.has(id)) vaultSelected.delete(id);
+    }
+    const allSelected = filtered.length > 0 && filtered.every((it) => vaultSelected.has(String(it.id)));
     setNavBadge("navVault", vaultItems.length);
-    if (countEl) countEl.textContent = `共 ${filtered.length} 条`;
+    if (countEl) countEl.textContent = vaultSelected.size
+      ? `已选 ${vaultSelected.size} 条 / 共 ${filtered.length} 条`
+      : `共 ${filtered.length} 条`;
+    const selectAllBtn = $("vaultSelectAllBtn");
+    if (selectAllBtn) {
+      selectAllBtn.textContent = allSelected ? "取消全选" : "全选";
+      selectAllBtn.disabled = !filtered.length;
+    }
+    const batchDelBtn = $("vaultBatchDeleteBtn");
+    if (batchDelBtn) batchDelBtn.disabled = vaultSelected.size === 0;
     if (!filtered.length) {
       rowsEl.replaceChildren();
       if (tableWrap) tableWrap.style.display = "none";
@@ -914,7 +931,8 @@ function openLiveViewport(profileId) {
         ? `<button type="button" class="btn small primary" data-v-autofill="${esc(it.id)}" title="向运行中的窗口自动填入账号密码">填入</button>`
         : (it.profile_id ? `<button type="button" class="btn small" data-v-open-win="${esc(it.profile_id)}" title="启动绑定的浏览器窗口">打开</button>` : "");
 
-      return `<tr>
+      return `<tr${vaultSelected.has(String(it.id)) ? ' class="selected"' : ""}>
+        <td class="col-select"><input type="checkbox" data-v-select="${esc(it.id)}" ${vaultSelected.has(String(it.id)) ? "checked" : ""} aria-label="选择凭证 ${esc(displayTitle)}"></td>
         <td>
           <div class="vault-site-cell">
             ${typeof window.bareBrandMarkHtml === "function" ? window.bareBrandMarkHtml(it.platform || it.site_url || displayTitle, "vault-brand-ico aiw-bare-mark") : `<span class="vault-brand-ico" style="background:${brand.color}">${brandIcon(brand.icon)}</span>`}
@@ -1062,6 +1080,47 @@ function openLiveViewport(profileId) {
   $("vaultSearch")?.addEventListener("input", () => loadVault());
   $("vaultPlatFilter")?.addEventListener("change", () => renderVault());
   $("vaultProfileFilter")?.addEventListener("change", () => loadVault());
+
+  $("vaultRows")?.addEventListener("change", (e) => {
+    const cb = e.target.closest("[data-v-select]");
+    if (!cb) return;
+    const id = cb.dataset.vSelect;
+    if (cb.checked) vaultSelected.add(id); else vaultSelected.delete(id);
+    renderVault();
+  });
+
+  $("vaultSelectAllBtn")?.addEventListener("click", () => {
+    const ids = vaultFiltered.map((it) => String(it.id));
+    const allSelected = ids.length > 0 && ids.every((id) => vaultSelected.has(id));
+    if (allSelected) ids.forEach((id) => vaultSelected.delete(id));
+    else ids.forEach((id) => vaultSelected.add(id));
+    renderVault();
+  });
+
+  $("vaultBatchDeleteBtn")?.addEventListener("click", async () => {
+    const ids = [...vaultSelected];
+    if (!ids.length) return;
+    const ok = await askConfirm({
+      title: "批量删除凭证",
+      text: `确定删除已选的 <b>${ids.length}</b> 条凭证吗？删除后无法恢复。`,
+      okText: "删除",
+      danger: true,
+    });
+    if (!ok) return;
+    const btn = $("vaultBatchDeleteBtn");
+    if (btn) btn.disabled = true;
+    let deleted = 0;
+    let failed = 0;
+    for (const id of ids) {
+      try {
+        await api(`/vault/${encodeURIComponent(id)}`, { method: "DELETE" });
+        vaultSelected.delete(id);
+        deleted += 1;
+      } catch (_) { failed += 1; }
+    }
+    toast(`已删除 ${deleted} 条凭证` + (failed ? `，${failed} 条没删掉` : ""), failed > 0);
+    await loadVault();
+  });
   $("vaultModalClose")?.addEventListener("click", () => closeModal("vaultModal"));
   $("vaultCancelBtn")?.addEventListener("click", () => closeModal("vaultModal"));
 
@@ -1314,6 +1373,7 @@ function openLiveViewport(profileId) {
     if (delBtn) {
       try {
         await api(`/vault/${delBtn.dataset.vDel}`, { method: "DELETE" });
+        vaultSelected.delete(String(delBtn.dataset.vDel));
         toast("已删除凭证");
         loadVault();
       } catch (err) { toast(err.message, true); }

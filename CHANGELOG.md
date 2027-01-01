@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.0113 — 2027-01-02
+
+### Password Vault Select All and Batch Delete
+
+- The password vault page now has a checkbox on each credential row and two buttons in the toolbar: Select All ticks every credential in the current filter (and toggles to Clear Selection), and Batch Delete stays disabled until something is ticked, then asks for confirmation before deleting the selected credentials.
+
 ## 2027.1.0112 — 2027-01-02
 
 ### Live View Only Enlarges Browser Window
