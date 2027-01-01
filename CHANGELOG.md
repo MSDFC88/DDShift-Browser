@@ -1,5 +1,12 @@
 # Changelog
 
+## 2027.1.0107 — 2027-01-01
+
+### Panel Opens Centered, Window Icon Refreshes
+
+- The control panel window now opens centered on the screen, like DD Studio.
+- The panel clears its cached page icon on launch so the new DS icon shows in the title bar and taskbar.
+
 ## 2027.1.0106 — 2027-01-01
 
 ### New DS Icon in the Kernel, Change Data Directory Location

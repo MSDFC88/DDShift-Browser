@@ -220,18 +220,33 @@ PANEL_WINDOW_SIZE = (1280, 860)
 _PANEL_WINDOW_OLD_SIZE = (1680, 980)
 
 
-def _resize_default_panel_placement(node) -> None:
-    """旧默认尺寸（1680x980）保存的窗口位置改成新默认尺寸，手动改过的不动。"""
-    if isinstance(node, dict):
-        if all(isinstance(node.get(k), int) for k in ("left", "top", "right", "bottom")):
-            if (node["right"] - node["left"], node["bottom"] - node["top"]) == _PANEL_WINDOW_OLD_SIZE:
-                node["right"] = node["left"] + PANEL_WINDOW_SIZE[0]
-                node["bottom"] = node["top"] + PANEL_WINDOW_SIZE[1]
-        for value in node.values():
-            _resize_default_panel_placement(value)
-    elif isinstance(node, list):
-        for value in node:
-            _resize_default_panel_placement(value)
+def _clear_favicon_cache(profile: Path) -> None:
+    """删掉面板配置里的图标缓存，网页换了图标后窗口标题栏/任务栏图标才会跟着换。"""
+    default_dir = profile / "Default"
+    for name in ("Favicons", "Favicons-journal", "Favicons-wal", "Favicons-shm"):
+        try:
+            (default_dir / name).unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _centered_panel_position() -> tuple[int, int] | None:
+    """屏幕工作区居中位置，和 DD Studio 打开时一样居中。"""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            rect = wintypes.RECT()
+            if ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rect), 0):
+                width = rect.right - rect.left
+                height = rect.bottom - rect.top
+                if width > 0 and height > 0:
+                    return (rect.left + max(0, (width - PANEL_WINDOW_SIZE[0]) // 2),
+                            rect.top + max(0, (height - PANEL_WINDOW_SIZE[1]) // 2))
+        except Exception:
+            return None
+    return None
 
 
 def _ensure_panel_preferences(profile: Path, data: Path | None = None) -> None:
@@ -263,8 +278,8 @@ def _ensure_panel_preferences(profile: Path, data: Path | None = None) -> None:
                 theme_section = browser_section.setdefault("theme", {})
                 if isinstance(theme_section, dict):
                     theme_section["color_scheme2"] = 2 if mode == "dark" else 1
-                if "app_window_placement" in browser_section:
-                    _resize_default_panel_placement(browser_section["app_window_placement"])
+                # 不恢复上次保存的窗口位置，每次打开都按 --window-position 居中。
+                browser_section.pop("app_window_placement", None)
         tmp_path = default_dir / "Preferences.tmp"
         tmp_path.write_text(json.dumps(prefs, ensure_ascii=False), encoding="utf-8")
         tmp_path.replace(prefs_path)
@@ -442,6 +457,7 @@ def open_manager(port: int, data: Path) -> None:
                 elif app_switch in _process_command(int(pid)).split():
                     profile = previous
             profile.mkdir(mode=0o700, exist_ok=True)
+            _clear_favicon_cache(profile)
             _ensure_panel_preferences(profile, data)
             pid = manager_pid(profile, port, saved_port)
             if pid and current_ver and saved_version.is_file():
@@ -505,6 +521,9 @@ def open_manager(port: int, data: Path) -> None:
                     "--no-first-run", "--no-default-browser-check",
                     "--disable-backgrounding-occluded-windows",
                     f"--window-size={PANEL_WINDOW_SIZE[0]},{PANEL_WINDOW_SIZE[1]}", f"--app={panel_url}"]
+            centered = _centered_panel_position()
+            if centered is not None:
+                args.append(f"--window-position={centered[0]},{centered[1]}")
             if sys.platform == "darwin" and not _read_background_resident_flag(data):
                 if native.QUIT_ON_LAST_WINDOW_CLOSE_CAPABILITY in panel_caps:
                     args.append(_kernel_switch(native.QUIT_ON_LAST_WINDOW_CLOSE_CAPABILITY))
