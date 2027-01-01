@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.0112 — 2027-01-02
+
+### Live View Only Enlarges Browser Window
+
+- Fitting the live view to the panel no longer shrinks the browser window: the window only grows to fit a larger panel, and a window you dragged bigger stays that size.
+
 ## 2027.1.0111 — 2027-01-01
 
 ### Toolbar Button Tooltip Shows DD Shift

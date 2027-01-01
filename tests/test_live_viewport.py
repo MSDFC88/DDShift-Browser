@@ -394,3 +394,58 @@ def test_shared_relay_only_closes_after_last_viewer(tmp_path, monkeypatch, passi
     assert manager.stop_if_idle("profile")
     assert not relay.is_alive
     assert all(manager.resolve_ws_token(token) is None for token in tokens)
+
+
+def _fit_relay(window_w, window_h, viewport_w, viewport_h, screencast):
+    from unittest.mock import Mock
+
+    relay = object.__new__(live_view.LiveViewportRelay)
+    relay._cdp_session_id = "sid"
+    relay._target_id = "tab"
+    relay._viewport_w = viewport_w
+    relay._viewport_h = viewport_h
+    relay._last_fit_request = (0, 0)
+    relay.max_width = 1600
+    relay.max_height = 1080
+    relay.dpr = 1.0
+    relay._host_minimized = False
+    relay.profile_dir = ""
+    relay._ensure_screencast_locked = screencast
+    calls = []
+
+    def fake_call(method, params=None, *, session_id=None, timeout=5.0):
+        calls.append((method, dict(params or {})))
+        if method == "Browser.getWindowForTarget":
+            return {"windowId": 7, "bounds": {"windowState": "normal", "width": window_w, "height": window_h}}
+        if method == "Page.getLayoutMetrics":
+            return {"cssLayoutViewport": {"clientWidth": viewport_w, "clientHeight": viewport_h}}
+        return {}
+
+    relay._call = fake_call
+    return relay, calls
+
+
+def test_fit_stage_only_enlarges_window():
+    from unittest.mock import Mock
+
+    screencast = Mock()
+    relay, calls = _fit_relay(1400, 1000, 1360, 913, screencast)
+    relay._fit_stage_locked(700, 500)
+    assert not [c for c in calls if c[0] == "Browser.setWindowBounds"]
+    assert screencast.call_args.kwargs["restart"] is False
+    assert relay._viewport_w == 1360 and relay._viewport_h == 913
+
+    calls.clear()
+    relay, calls = _fit_relay(1400, 1000, 1360, 913, screencast)
+    relay._fit_stage_locked(1700, 1100)
+    resized = [c for c in calls if c[0] == "Browser.setWindowBounds"]
+    assert resized == [("Browser.setWindowBounds", {"windowId": 7, "bounds": {"windowState": "normal", "width": 1740, "height": 1187}})]
+    assert screencast.call_args.kwargs["restart"] is True
+
+    # 已经够大后再次投屏小面板，不再缩小
+    calls.clear()
+    relay._call = lambda method, params=None, **kw: (calls.append((method, dict(params or {}))) or
+        ({"windowId": 7, "bounds": {"windowState": "normal", "width": 1740, "height": 1187}} if method == "Browser.getWindowForTarget"
+         else {"cssLayoutViewport": {"clientWidth": 1700, "clientHeight": 1100}} if method == "Page.getLayoutMetrics" else {}))
+    relay._fit_stage_locked(700, 500)
+    assert not [c for c in calls if c[0] == "Browser.setWindowBounds"]

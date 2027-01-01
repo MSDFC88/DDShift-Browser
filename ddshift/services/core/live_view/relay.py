@@ -279,24 +279,32 @@ class LiveViewportRelay(_RelayTransportMixin):
         chrome_dx = max(0, min(40, cur_ww - cur_vw))
         chrome_dy = max(60, min(150, cur_wh - cur_vh)) if cur_wh > cur_vh else 87
 
+        # 只放大不缩小：窗口一旦被拉大（投屏或手动拖动），投屏区变小时不再把窗口缩回去
+        new_w = max(cur_ww, vp_w + chrome_dx)
+        new_h = max(cur_wh, vp_h + chrome_dy)
+        resized = new_w > cur_ww or new_h > cur_wh
+
         self._last_fit_request = (vp_w, vp_h)
-        self.max_width = max(self.max_width, min(2880, int(round(vp_w * self.dpr))))
-        self.max_height = max(self.max_height, min(1800, int(round(vp_h * self.dpr))))
-        self._call(
-            "Browser.setWindowBounds",
-            {"windowId": wid, "bounds": {"windowState": "normal", "width": vp_w + chrome_dx, "height": vp_h + chrome_dy}},
-            timeout=1.5,
-        )
-        time.sleep(0.06)
-        try:
-            metrics2 = self._call("Page.getLayoutMetrics", session_id=sid, timeout=1.5)
-            vp2 = metrics2.get("cssLayoutViewport") or metrics2.get("layoutViewport") or {}
-            if int(vp2.get("clientWidth") or 0) > 0 and int(vp2.get("clientHeight") or 0) > 0:
-                self._viewport_w = int(vp2["clientWidth"])
-                self._viewport_h = int(vp2["clientHeight"])
-        except Exception:
-            self._viewport_w, self._viewport_h = vp_w, vp_h
-        self._ensure_screencast_locked(restart=True, capture_frame=True)
+        self.max_width = max(self.max_width, min(2880, int(round(max(vp_w, cur_vw) * self.dpr))))
+        self.max_height = max(self.max_height, min(1800, int(round(max(vp_h, cur_vh) * self.dpr))))
+        if resized:
+            self._call(
+                "Browser.setWindowBounds",
+                {"windowId": wid, "bounds": {"windowState": "normal", "width": new_w, "height": new_h}},
+                timeout=1.5,
+            )
+            time.sleep(0.06)
+            try:
+                metrics2 = self._call("Page.getLayoutMetrics", session_id=sid, timeout=1.5)
+                vp2 = metrics2.get("cssLayoutViewport") or metrics2.get("layoutViewport") or {}
+                if int(vp2.get("clientWidth") or 0) > 0 and int(vp2.get("clientHeight") or 0) > 0:
+                    self._viewport_w = int(vp2["clientWidth"])
+                    self._viewport_h = int(vp2["clientHeight"])
+            except Exception:
+                self._viewport_w, self._viewport_h = vp_w, vp_h
+        elif cur_vw > 0 and cur_vh > 0:
+            self._viewport_w, self._viewport_h = cur_vw, cur_vh
+        self._ensure_screencast_locked(restart=resized, capture_frame=True)
         if keep_minimized and self._host_minimized:
             if sys.platform == "darwin":
                 launcher.hide_profile_window_fast(self.profile_dir)
