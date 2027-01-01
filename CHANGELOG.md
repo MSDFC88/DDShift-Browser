@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.0108 — 2027-01-01
+
+### Change Data Directory Works With Running App
+
+- Moving the data directory now runs in a background helper after DD Shift closes, so locked profile files no longer make the move fail; DD Shift reopens on the new location by itself.
+
 ## 2027.1.0107 — 2027-01-01
 
 ### Panel Opens Centered, Window Icon Refreshes

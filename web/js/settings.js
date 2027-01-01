@@ -790,14 +790,14 @@ $("dataDirMoveBtn").onclick = async () => {
     if (!target) return;
     const ok = await askConfirm({
       title: "更改数据目录",
-      text: `把所有数据搬到 <span class="mono" dir="ltr">${esc(target)}</span> ？<br>搬完后 DD Shift 会自动退出，重新打开桌面上的 DD Shift 就使用新位置。`,
+      text: `把所有数据搬到 <span class="mono" dir="ltr">${esc(target)}</span> ？<br>DD Shift 会自动关闭，在后台把数据搬过去，搬完后自动重新打开并使用新位置。`,
       okText: "开始搬移",
     });
     if (!ok) return;
     btn.textContent = "搬移中…";
     await api("/settings/data-dir/move", { method: "POST", body: JSON.stringify({ target }) });
     $("dataDir").textContent = target;
-    toast("数据已搬到新位置，请重新打开 DD Shift");
+    toast("正在把数据搬到新位置，完成后会自动重新打开 DD Shift");
   } catch (err) {
     toast(err.message || "更改数据目录失败", true);
   } finally {

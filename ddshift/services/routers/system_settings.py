@@ -696,7 +696,8 @@ def pick_data_dir():
 
 @router.post("/api/v1/settings/data-dir/move")
 def move_data_dir(payload: DataDirTarget):
-    """Copy the data directory to a new location and point the launcher at it."""
+    """Move the data directory to a new location: the copy runs after this app closes."""
+    from ddshift.services.core import data_move
     from ddshift.services.core import main as core_main
 
     raw = payload.target.strip().strip('"')
@@ -722,18 +723,13 @@ def move_data_dir(payload: DataDirTarget):
         except Exception:  # noqa: BLE001
             pass
         target.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(
-            current, target, dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns("daemon.pid", "*.lock", "manager-port", "manager-version"),
-        )
-        if (current / "ddshift.db").is_file() and not (target / "ddshift.db").is_file():
-            raise OSError("数据库没有复制成功")
-        _data_dir_pointer().write_text(str(target), encoding="utf-8")
+        data_move.schedule_move(current, target, config.ROOT, os.getpid())
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(500, detail={"code": "MOVE_FAILED", "message": f"迁移数据失败：{exc}"}) from exc
     if not os.environ.get("PYTEST_CURRENT_TEST"):
-        core_main.request_daemon_shutdown(delay_sec=0.6)
-    return {"data": {"data_dir": str(target), "restart_required": True}}
+        core_main.request_daemon_shutdown(delay_sec=0.4)
+    return {"data": {"data_dir": str(target), "scheduled": True, "restart_required": True}}
+
 
 def _sync_background_resident_flag(enabled: bool) -> None:
     try:
