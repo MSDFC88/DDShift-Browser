@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.0115 — 2027-01-02
+
+### Same Browser Window Size For Every Environment
+
+- Desktop environments now always open with the same 1280x800 window instead of each environment's own fingerprint preset size (1280x720, 1360x840, 1600x920, 1920x1080 and so on), so every browser window ends up the same size after DD Studio connects. Phone-size presets and headless launches keep their own window size.
+
 ## 2027.1.0114 — 2027-01-02
 
 ### No Black Console Window When Quitting

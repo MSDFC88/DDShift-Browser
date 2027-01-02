@@ -312,6 +312,10 @@ def ensure_do_not_track_preference(
         return False
 
 
+_UNIFIED_DESKTOP_WINDOW_SIZE = "1280x800"
+_MOBILE_WINDOW_SIZES = frozenset({"360x780", "390x844", "393x852", "412x915", "430x932"})
+
+
 def prepare_launch(profile_dir: Path, local_fonts: str, headless: bool, *,
                    chromium_version: str = "", chromium_user_agent: str = "",
                    proxy_server: str | None = None,
@@ -666,6 +670,9 @@ def prepare_launch(profile_dir: Path, local_fonts: str, headless: bool, *,
     if eff_user_agent and not skip_redundant_ua:
         args.append(f"--user-agent={eff_user_agent}")
     effective_window_size = browser_window_size
+    if not headless and target_family not in ("android", "ios") and browser_window_size not in _MOBILE_WINDOW_SIZES:
+        # 桌面环境启动窗口统一 1280x800，避免每个环境按各自指纹预设时大时小
+        effective_window_size = _UNIFIED_DESKTOP_WINDOW_SIZE
     screen_avail: str | None = None
     if chromium_screen:
         screen_value = chromium_screen
